@@ -2,7 +2,9 @@ package wirepod_vosk
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"path/filepath"
@@ -200,6 +202,12 @@ func STT(req sr.SpeechRequest) (string, error) {
 	for {
 		chunk, err := req.GetNextStreamChunk()
 		if err != nil {
+			// Vector firmware force-closes the mic stream after ~6s of audio (kStreamingTimeout_ms).
+			// Treat that as end of speech and transcribe whatever was captured instead of discarding it.
+			if errors.Is(err, io.EOF) {
+				logger.Println("(Bot " + req.Device + ") Stream closed by robot; using captured audio.")
+				break
+			}
 			return "", err
 		}
 		speechIsDone, doProcess := req.DetectEndOfSpeech()

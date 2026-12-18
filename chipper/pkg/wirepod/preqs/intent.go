@@ -2,6 +2,7 @@ package processreqs
 
 import (
 	"strings"
+	"time"
 
 	"github.com/kercre123/wire-pod/chipper/pkg/logger"
 	"github.com/kercre123/wire-pod/chipper/pkg/vars"
@@ -19,6 +20,7 @@ func (s *Server) ProcessIntent(req *vtt.IntentRequest) (*vtt.IntentResponse, err
 		var err error
 		transcribedText, err = sttHandler(speechReq)
 		if err != nil {
+			logger.Println("[DIAG] STT failed " + time.Since(req.Time).String() + " after stream open: " + err.Error())
 			ttr.IntentPass(req, "intent_system_noaudio", "voice processing error: "+err.Error(), map[string]string{"error": err.Error()}, true)
 			return nil, nil
 		}

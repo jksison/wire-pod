@@ -2,6 +2,8 @@ package wirepod_whispercpp
 
 import (
 	"encoding/binary"
+	"errors"
+	"io"
 	"math"
 	"os"
 	"path/filepath"
@@ -82,6 +84,12 @@ func STT(req sr.SpeechRequest) (string, error) {
 	for {
 		_, err = req.GetNextStreamChunk()
 		if err != nil {
+			// Vector firmware force-closes the mic stream after ~6s of audio (kStreamingTimeout_ms).
+			// Treat that as end of speech and transcribe whatever was captured instead of discarding it.
+			if errors.Is(err, io.EOF) {
+				logger.Println("(Bot " + req.Device + ") Stream closed by robot; using captured audio.")
+				break
+			}
 			return "", err
 		}
 		// has to be split into 320 []byte chunks for VAD

@@ -112,3 +112,5 @@ require (
 	gopkg.in/yaml.v2 v2.4.0 // indirect
 	tinygo.org/x/bluetooth v0.12.0 // indirect
 )
+
+replace github.com/kercre123/whisper.cpp/bindings/go => ../whisper-go-bindings

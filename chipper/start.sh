@@ -83,7 +83,7 @@ if [[ ${STT_SERVICE} == "leopard" ]]; then
         export CGO_CFLAGS="-I$(pwd)/../whisper.cpp -I$(pwd)/../whisper.cpp/include -I$(pwd)/../whisper.cpp/ggml/include"
         if [[ ${UNAME} == *"Darwin"* ]]; then
             export GGML_METAL_PATH_RESOURCES="../whisper.cpp"
-            "${GO}" run -tags $GOTAGS -ldflags "-extldflags '-framework Foundation -framework Metal -framework MetalKit'" cmd/experimental/whisper.cpp/main.go
+            "${GO}" run -tags $GOTAGS -ldflags "-extldflags '-framework Foundation -framework Metal -framework MetalKit -Wl,-rpath,$(pwd)/../whisper.cpp/build_go/src -Wl,-rpath,$(pwd)/../whisper.cpp/build_go/ggml/src'" cmd/experimental/whisper.cpp/main.go
         else
             "${GO}" run -tags $GOTAGS -ldflags="${GOLDFLAGS}" cmd/experimental/whisper.cpp/main.go
         fi
