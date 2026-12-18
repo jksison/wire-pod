@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/kercre123/wire-pod/chipper/pkg/logger"
+	"github.com/kercre123/wire-pod/chipper/pkg/wirepod/reminders"
 )
 
 var PluginList []*plugin.Plugin
@@ -14,6 +15,10 @@ var PluginFunctions []func(string, string, string, string) (string, string)
 var PluginNames []string
 
 func LoadPlugins() {
+	// wire up alarms/reminders: speak via KGSim and start the scheduler once per boot
+	reminders.Speak = KGSim
+	reminders.Start()
+
 	logger.Println("Loading plugins")
 	entries, err := os.ReadDir("./plugins")
 	if err != nil {
