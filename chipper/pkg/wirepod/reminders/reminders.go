@@ -135,9 +135,18 @@ func processDue() {
 			r.Done = true
 			continue
 		}
+
 		speak(r.ESN, fireMessage(*r))
 		r.NextFire = now.Add(repeatInterval)
 	}
+	// prune finished reminders so the file doesn't grow forever
+	kept := reminders[:0]
+	for _, r := range reminders {
+		if !r.Done {
+			kept = append(kept, r)
+		}
+	}
+	reminders = kept
 	save()
 }
 
@@ -162,13 +171,18 @@ func cancelAll(esn string) int {
 	mu.Lock()
 	defer mu.Unlock()
 	load()
+	kept := reminders[:0]
 	n := 0
-	for i := range reminders {
-		if !reminders[i].Done && (esn == "" || reminders[i].ESN == esn) {
-			reminders[i].Done = true
+	for _, r := range reminders {
+		if !r.Done && (esn == "" || r.ESN == esn) {
 			n++
+			continue
+		}
+		if !r.Done {
+			kept = append(kept, r)
 		}
 	}
+	reminders = kept
 	save()
 	return n
 }
@@ -215,7 +229,11 @@ func HandleText(esn, text string) bool {
 		for _, p := range ackPhrases {
 			if t == p {
 				n := cancelAll(esn)
-				speak(esn, fmt.Sprintf("You're welcome! %d reminder(s) cancelled.", n))
+				word := "reminders"
+				if n == 1 {
+					word = "reminder"
+				}
+				speak(esn, fmt.Sprintf("You're welcome! %d %s cancelled.", n, word))
 				return true
 			}
 		}
