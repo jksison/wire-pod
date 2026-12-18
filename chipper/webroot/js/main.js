@@ -217,7 +217,8 @@ function sendIntentAdd() {
 }
 
 function checkWeather() {
-  getE("apiKeySpan").style.display = getE("weatherProvider").value ? "block" : "none";
+  const provider = getE("weatherProvider").value;
+  getE("apiKeySpan").style.display = provider && provider !== "open-meteo" ? "block" : "none";
 }
 
 function sendWeatherAPIKey() {
