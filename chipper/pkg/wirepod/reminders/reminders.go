@@ -214,7 +214,7 @@ var ackPhrases = []string{"thank you", "thanks", "got it", "stop reminding", "ca
 // command. Returns true if it handled the phrase (and spoke to the robot).
 func HandleText(esn, text string) bool {
 	t := strings.ToLower(strings.TrimSpace(text))
-	t = strings.TrimSuffix(strings.TrimSuffix(t, "."), "!")
+	t = strings.TrimRight(t, ".!?")
 	if t == "" {
 		return false
 	}

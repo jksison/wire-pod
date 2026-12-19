@@ -47,9 +47,9 @@ func TestHandleTextFlow(t *testing.T) {
 		t.Fatal("reminder phrase not handled")
 	}
 
-	// list shows both
+	// list shows both (with trailing question mark from STT punctuation)
 	spoken = nil
-	if !HandleText(esn, "what are my reminders") {
+	if !HandleText(esn, "what are my reminders?") {
 		t.Fatal("list phrase not handled")
 	}
 	if len(spoken) != 1 || !strings.Contains(spoken[0], "take my meds") || !strings.Contains(spoken[0], "7:00") {
