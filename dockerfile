@@ -54,6 +54,9 @@ RUN set -eux; \
 WORKDIR /src
 
 COPY chipper/go.mod chipper/go.sum ./chipper/
+# the whisper.cpp Go bindings are vendored locally (go.mod has a replace directive),
+# so they must exist before "go mod download" runs
+COPY whisper-go-bindings ./whisper-go-bindings/
 
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
@@ -126,7 +129,21 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     export CGO_LDFLAGS="-L/opt/vosk/libvosk -L${LIB_DIR} -lvosk -lopus -lopusfile -lsodium -lasound -ldl -lpthread"; \
     GOOS=${GOOS_VALUE} GOARCH=${GOARCH_VALUE} \
     go build -tags "nolibopusfile" -ldflags "-s -w -X github.com/kercre123/wire-pod/chipper/pkg/vars.CommitSHA=${BUILD_COMMIT}" \
-        -o /build/chipper ./cmd/vosk; \
+        -o /build/chipper-vosk ./cmd/vosk; \
+    echo "Building whisper.cpp (static, pinned commit)..."; \
+    git clone https://github.com/ggml-org/whisper.cpp.git /src/whisper.cpp; \
+    cd /src/whisper.cpp; \
+    git checkout 7fd6fa809749078aa00edf945e959c898f2bd1af; \
+    rm -rf build; \
+    cmake -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_OPENMP=OFF -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_EXAMPLES=OFF; \
+    cmake --build build --config Release -j"$(nproc)"; \
+    cd /src/chipper; \
+    echo "Building chipper with whisper.cpp STT..."; \
+    CGO_CFLAGS="-I/src/whisper.cpp -I/src/whisper.cpp/include -I/src/whisper.cpp/ggml/include" \
+    CGO_LDFLAGS="-L/src/whisper.cpp/build -L/src/whisper.cpp/build/src -L/src/whisper.cpp/build/ggml/src" \
+    GOOS=${GOOS_VALUE} GOARCH=${GOARCH_VALUE} \
+    go build -tags "nolibopusfile" -ldflags "-s -w -X github.com/kercre123/wire-pod/chipper/pkg/vars.CommitSHA=${BUILD_COMMIT}" \
+        -o /build/chipper-whisper ./cmd/experimental/whisper.cpp; \
     echo "${BUILD_COMMIT}" >/build/.wirepod-version
 
 
@@ -162,14 +179,16 @@ WORKDIR /opt/wire-pod
 
 COPY --from=builder /opt/vosk/libvosk /opt/vosk/libvosk
 COPY --from=builder /src /opt/wire-pod
-COPY --from=builder /build/chipper /opt/wire-pod/chipper/chipper
+COPY --from=builder /build/chipper-vosk /opt/wire-pod/bin/chipper-vosk
+COPY --from=builder /build/chipper-whisper /opt/wire-pod/bin/chipper-whisper
 COPY --from=builder /build/.wirepod-version /opt/wire-pod/.wirepod-version
 
 RUN chmod +x \
         /opt/wire-pod/setup.sh \
         /opt/wire-pod/update.sh \
         /opt/wire-pod/chipper/start.sh \
-        /opt/wire-pod/docker/entrypoint.sh
+        /opt/wire-pod/docker/entrypoint.sh \
+        /opt/wire-pod/docker/start-chipper.sh
 
 VOLUME ["/data"]
 
@@ -178,4 +197,4 @@ EXPOSE 80 443 8080 8084
 LABEL org.opencontainers.image.revision="${COMMIT_SHA}"
 
 ENTRYPOINT ["/opt/wire-pod/docker/entrypoint.sh"]
-CMD ["/opt/wire-pod/chipper/start.sh"]
+CMD ["/opt/wire-pod/docker/start-chipper.sh"]

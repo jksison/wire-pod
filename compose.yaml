@@ -9,6 +9,10 @@ services:
     restart: unless-stopped
     environment:
       WIREPOD_DATA_DIR: /data
+      # STT engine: "vosk" or "whisper.cpp"
+      STT_SERVICE: whisper.cpp
+      # whisper model: tiny, base, small, medium, large-v3 (downloaded on first run)
+      WHISPER_MODEL: small
     ports:
       - "80:80"
       - "443:443"
