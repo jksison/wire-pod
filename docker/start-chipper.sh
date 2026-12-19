@@ -19,7 +19,7 @@ if [[ "${STT}" == "whisper.cpp" ]]; then
     if [[ ! -f "${MODEL_PATH}" ]]; then
         echo "start-chipper: downloading whisper model '${MODEL}' (one time)..."
         curl -fL --retry 3 -o "${MODEL_PATH}.tmp" \
-            "https://huggingface.co/ggml-org/ggml-model-whisper/resolve/main/ggml-${MODEL}.bin"
+            "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-${MODEL}.bin"
         mv "${MODEL_PATH}.tmp" "${MODEL_PATH}"
     fi
 else

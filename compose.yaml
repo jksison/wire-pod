@@ -13,6 +13,8 @@ services:
       STT_SERVICE: whisper.cpp
       # whisper model: tiny, base, small, medium, large-v3 (downloaded on first run)
       WHISPER_MODEL: small
+      # timezone matters for alarms/reminders — change to yours, or set TZ in a .env file
+      TZ: ${TZ:-America/Chicago}
     ports:
       - "80:80"
       - "443:443"
