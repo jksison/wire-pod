@@ -15,11 +15,39 @@ var (
 	remindRe    = regexp.MustCompile(`\bremind me (?:that |to )?`)
 )
 
+// whisper typically transcribes small numbers as words ("in two minutes")
+// but keeps larger ones as digits ("in 20 minutes"), so normalize both.
+var numberWords = map[string]int{
+	"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6,
+	"seven": 7, "eight": 8, "nine": 9, "ten": 10, "eleven": 11,
+	"twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15,
+	"sixteen": 16, "seventeen": 17, "eighteen": 18, "nineteen": 19,
+	"twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60,
+}
+
+func normalizeNumbers(text string) string {
+	words := strings.Fields(text)
+	for i, w := range words {
+		w = strings.Trim(w, ",.!?')")
+		parts := strings.SplitN(w, "-", 2)
+		if n, ok := numberWords[parts[0]]; ok {
+			if len(parts) == 2 {
+				if n2, ok2 := numberWords[parts[1]]; ok2 {
+					words[i] = strconv.Itoa(n + n2)
+					continue
+				}
+			}
+			words[i] = strconv.Itoa(n)
+		}
+	}
+	return strings.Join(words, " ")
+}
+
 // ParseWhen extracts a fire time from speech. Supported: "in N minutes",
 // "in an hour", "in N hours", "at H[:MM] [am|pm]" (next future occurrence),
 // and "tomorrow" (with optional time; defaults to 09:00).
 func ParseWhen(text string, now time.Time) (time.Time, bool) {
-	t := strings.ToLower(strings.TrimSpace(text))
+	t := normalizeNumbers(strings.ToLower(strings.TrimSpace(text)))
 
 	if m := inMinutesRe.FindStringSubmatch(t); m != nil {
 		n, _ := strconv.Atoi(m[1])
@@ -74,7 +102,7 @@ func ParseWhen(text string, now time.Time) (time.Time, bool) {
 // ExtractMessage pulls the reminder message out of speech, e.g.
 // "remind me to take my meds at 7" -> "take my meds".
 func ExtractMessage(text string) string {
-	t := strings.ToLower(strings.TrimSpace(text))
+	t := normalizeNumbers(strings.ToLower(strings.TrimSpace(text)))
 	t = remindRe.ReplaceAllString(t, "")
 	t = strings.TrimPrefix(t, "wake me up ")
 	// strip time phrases
