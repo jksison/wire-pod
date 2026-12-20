@@ -1,14 +1,24 @@
 package processreqs
 
 import (
+	"context"
 	"strings"
 
+	"github.com/fforchino/vector-go-sdk/pkg/vectorpb"
+	"github.com/kercre123/wire-pod/chipper/pkg/botconn"
 	"github.com/kercre123/wire-pod/chipper/pkg/logger"
 	"github.com/kercre123/wire-pod/chipper/pkg/vars"
 	"github.com/kercre123/wire-pod/chipper/pkg/vtt"
 	sr "github.com/kercre123/wire-pod/chipper/pkg/wirepod/speechrequest"
 	ttr "github.com/kercre123/wire-pod/chipper/pkg/wirepod/ttr"
 )
+
+// speakFeedback gives Vector an audible reaction so failures aren't silent
+func speakFeedback(esn, text string) {
+	if err := ttr.KGSim(esn, text); err != nil {
+		logger.Println("Failed to speak feedback: " + err.Error())
+	}
+}
 
 // This is here for compatibility with 1.6 and older software
 func (s *Server) ProcessIntent(req *vtt.IntentRequest) (*vtt.IntentResponse, error) {
@@ -20,10 +30,12 @@ func (s *Server) ProcessIntent(req *vtt.IntentRequest) (*vtt.IntentResponse, err
 		transcribedText, err = sttHandler(speechReq)
 		if err != nil {
 			ttr.IntentPass(req, "intent_system_noaudio", "voice processing error: "+err.Error(), map[string]string{"error": err.Error()}, true)
+			speakFeedback(req.Device, "Sorry, I didn't catch that.")
 			return nil, nil
 		}
 		if strings.TrimSpace(transcribedText) == "" {
 			ttr.IntentPass(req, "intent_system_noaudio", "", map[string]string{}, false)
+			speakFeedback(req.Device, "Sorry, I didn't catch that.")
 			return nil, nil
 		}
 		successMatched = ttr.ProcessTextAll(req, transcribedText, vars.IntentList, speechReq.IsOpus)
@@ -45,6 +57,15 @@ func (s *Server) ProcessIntent(req *vtt.IntentRequest) (*vtt.IntentResponse, err
 	if !successMatched {
 		if vars.Config().Knowledge.IntentGraph && vars.Config().Knowledge.Enable {
 			logger.Println("Making LLM request for device " + req.Device + "...")
+			// show a thinking animation while the LLM works so the user knows Vector is processing
+			if robot, err := botconn.Get(req.Device); err == nil {
+				go robot.Conn.PlayAnimation(context.Background(), &vectorpb.PlayAnimationRequest{
+					Animation: &vectorpb.Animation{
+						Name: "anim_knowledgegraph_searching_01",
+					},
+					Loops: 3,
+				})
+			}
 			_, err := ttr.StreamingKGSim(req, req.Device, transcribedText, false)
 			if err != nil {
 				logger.Println("LLM error: " + err.Error())
@@ -57,6 +78,7 @@ func (s *Server) ProcessIntent(req *vtt.IntentRequest) (*vtt.IntentResponse, err
 		}
 		logger.Println("No intent was matched.")
 		ttr.IntentPass(req, "intent_system_unmatched", transcribedText, map[string]string{"": ""}, false)
+		speakFeedback(req.Device, "Sorry, I didn't understand. You said: "+transcribedText)
 		return nil, nil
 	}
 	logger.Println("Bot " + speechReq.Device + " request served.")
