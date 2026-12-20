@@ -18,6 +18,10 @@ func TestParseWhen(t *testing.T) {
 		{"at future hour today", "wake me up at 23", time.Date(2026, 12, 18, 23, 0, 0, 0, time.Local), true},
 		{"at hh:mm", "remind me at 7:30", time.Date(2026, 12, 19, 7, 30, 0, 0, time.Local), true},
 		{"in n minutes", "remind me in 20 minutes", now.Add(20 * time.Minute), true},
+		{"in two minutes (whisper spells small numbers)", "wake me up in two minutes", now.Add(2 * time.Minute), true},
+		{"in five minutes", "remind me in five minutes", now.Add(5 * time.Minute), true},
+		{"in thirty minutes", "remind me in thirty minutes", now.Add(30 * time.Minute), true},
+		{"in twenty one minutes", "remind me in twenty-one minutes", now.Add(21 * time.Minute), true},
 		{"in 1 minute", "remind me in 1 minute", now.Add(time.Minute), true},
 		{"in an hour", "remind me in an hour", now.Add(time.Hour), true},
 		{"in n hours", "remind me in 3 hours", now.Add(3 * time.Hour), true},
@@ -47,6 +51,8 @@ func TestExtractMessage(t *testing.T) {
 	}{
 		{"remind me to take my meds at 7", "take my meds"},
 		{"wake me up at 7", ""},
+		{"wake me up in two minutes", ""},
+		{"remind me in five minutes to stretch", "stretch"},
 		{"remind me tomorrow at 9 to call mom", "call mom"},
 		{"remind me in 20 minutes to stretch", "stretch"},
 	}
