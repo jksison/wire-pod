@@ -77,7 +77,7 @@ func pending() []Reminder {
 }
 
 func speak(esn, text string) {
-	logger.Println("Reminders: speaking to " + esn + ": " + text)
+	logger.Println("Reminders [" + time.Now().Format("15:04:05") + "]: speaking to " + esn + ": " + text)
 	if Speak != nil {
 		if err := Speak(esn, text); err != nil {
 			logger.Println("Reminders: speak error: " + err.Error())
