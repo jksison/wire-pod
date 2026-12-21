@@ -14,7 +14,7 @@ services:
       # whisper model: tiny, base, small, medium, large-v3 (downloaded on first run)
       WHISPER_MODEL: small
       # timezone matters for alarms/reminders — change to yours, or set TZ in a .env file
-      TZ: ${TZ:-America/Chicago}
+      TZ: ${TZ:-America/Toronto}
     ports:
       - "80:80"
       - "443:443"
