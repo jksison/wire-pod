@@ -28,6 +28,7 @@ chipper/source.sh
 .env
 
 .git
+go
 # root-owned leftover, unused by the image; if it ever reappears owned by
 # root, BuildKit's context walker fails on it even when excluded here -
 # remove or chown it (see 2026-12 build failure)
