@@ -140,3 +140,96 @@ func ExtractMessage(text string) string {
 	}
 	return strings.TrimSpace(strings.Join(fields, " "))
 }
+
+var everyDayRe = regexp.MustCompile(
+	`\bevery (weekday[s]?|day|daily|weekends?|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tues?|weds?|thurs?|thur|fri|sat|sun)\b`)
+
+var dayWords = map[string]time.Weekday{
+	"mon": time.Monday, "tue": time.Tuesday, "wed": time.Wednesday,
+	"thu": time.Thursday, "fri": time.Friday, "sat": time.Saturday, "sun": time.Sunday,
+}
+
+var dayNames = map[string]string{
+	"daily": "every day", "weekdays": "every weekday", "weekends": "every weekend",
+	"mon": "every Monday", "tue": "every Tuesday", "wed": "every Wednesday",
+	"thu": "every Thursday", "fri": "every Friday", "sat": "every Saturday",
+	"sun": "every Sunday",
+}
+
+// RecurPhrase turns a stored recurrence code into speakable text,
+// e.g. "weekdays" -> "every weekday".
+func RecurPhrase(recur string) string {
+	if p, ok := dayNames[recur]; ok {
+		return p
+	}
+	return "recurring"
+}
+
+// ParseRecurringAlarm detects "every <day-ish> at H[:MM]" phrasing and
+// returns a recurrence code ("daily", "weekdays", "weekends", or a 3-letter
+// day) plus the alarm time. ok is false when no recurrence or time is found.
+func ParseRecurringAlarm(text string) (recur string, hour, minute int, ok bool) {
+	t := normalizeNumbers(strings.ToLower(strings.TrimSpace(text)))
+	m := everyDayRe.FindStringSubmatch(t)
+	if m == nil {
+		return "", 0, 0, false
+	}
+	switch word := m[1]; word {
+	case "day", "daily":
+		recur = "daily"
+	case "weekday", "weekdays":
+		recur = "weekdays"
+	case "weekend", "weekends":
+		recur = "weekends"
+	default:
+		for key := range dayWords {
+			if strings.HasPrefix(word, key) {
+				recur = key
+				break
+			}
+		}
+		if recur == "" {
+			return "", 0, 0, false
+		}
+	}
+	tm := atTimeRe.FindStringSubmatch(t)
+	if tm == nil {
+		return "", 0, 0, false
+	}
+	hour, _ = strconv.Atoi(tm[1])
+	minute, _ = strconv.Atoi(tm[2])
+	if tm[3] == "pm" && hour < 12 {
+		hour += 12
+	} else if tm[3] == "am" && hour == 12 {
+		hour = 0
+	}
+	if hour > 23 || minute > 59 {
+		return "", 0, 0, false
+	}
+	return recur, hour, minute, true
+}
+
+func matchesRecur(w time.Weekday, recur string) bool {
+	switch recur {
+	case "daily":
+		return true
+	case "weekdays":
+		return w != time.Saturday && w != time.Sunday
+	case "weekends":
+		return w == time.Saturday || w == time.Sunday
+	default:
+		return dayWords[recur] == w
+	}
+}
+
+// NextRecur returns the next time matching the recurrence strictly after
+// from (searching at most a week ahead).
+func NextRecur(from time.Time, hour, minute int, recur string) time.Time {
+	for d := 1; d <= 8; d++ {
+		candidate := time.Date(from.Year(), from.Month(), from.Day()+d, hour, minute, 0, 0, from.Location())
+		if matchesRecur(candidate.Weekday(), recur) {
+			return candidate
+		}
+	}
+	return from.AddDate(0, 0, 1) // unreachable; keeps the compiler honest
+}

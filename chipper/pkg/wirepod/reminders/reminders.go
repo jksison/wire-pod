@@ -29,6 +29,7 @@ type Reminder struct {
 	NextFire time.Time `json:"nextFire"` // when to speak next (repeat logic)
 	IsAlarm  bool      `json:"isAlarm"`
 	IsTimer  bool      `json:"isTimer"`
+	Recur    string    `json:"recur,omitempty"` // "daily", "weekdays", "weekends", or 3-letter day
 	Done     bool      `json:"done"`
 }
 
@@ -123,6 +124,13 @@ func processDue() {
 			if r.Done || r.FireAt.After(now) {
 				continue
 			}
+			if r.Recur != "" {
+				// silently reschedule; don't nag about occurrences missed while off
+				logger.Println("Reminders: rescheduling missed recurring alarm for " + r.ESN)
+				next := NextRecur(now, r.FireAt.Hour(), r.FireAt.Minute(), r.Recur)
+				r.FireAt, r.NextFire = next, next
+				continue
+			}
 			logger.Println("Reminders: missed reminder for " + r.ESN + ", announcing")
 			speak(r.ESN, "I owe you a reminder: "+fireMessage(*r))
 			if r.IsTimer {
@@ -138,8 +146,8 @@ func processDue() {
 		if r.Done || now.Before(r.NextFire) {
 			continue
 		}
-		if now.After(r.FireAt.Add(giveUpAfter)) {
-			// gave up waiting for acknowledgment
+		if now.After(r.FireAt.Add(giveUpAfter)) && r.Recur == "" {
+			// gave up waiting for acknowledgment (never for recurring alarms)
 			r.Done = true
 			continue
 		}
@@ -148,6 +156,17 @@ func processDue() {
 		if r.IsTimer {
 			// timers announce once and are finished; no repeat nagging
 			r.Done = true
+			continue
+		}
+		if r.Recur != "" {
+			// recurring alarms reschedule into the next matching occurrence,
+			// never leaving the schedule in the past (e.g. after a long sleep)
+			base := r.FireAt
+			if base.Before(now) {
+				base = now
+			}
+			next := NextRecur(base, r.FireAt.Hour(), r.FireAt.Minute(), r.Recur)
+			r.FireAt, r.NextFire = next, next
 			continue
 		}
 		r.NextFire = now.Add(repeatInterval)
@@ -167,7 +186,7 @@ func add(esn, text string, fireAt time.Time, isAlarm, isTimer bool) {
 	mu.Lock()
 	defer mu.Unlock()
 	load()
-	r := Reminder{
+	addLocked(Reminder{
 		ID:       nextID,
 		ESN:      esn,
 		Text:     text,
@@ -175,10 +194,48 @@ func add(esn, text string, fireAt time.Time, isAlarm, isTimer bool) {
 		NextFire: fireAt,
 		IsAlarm:  isAlarm,
 		IsTimer:  isTimer,
-	}
-	nextID++
+	})
+}
+
+// addLocked appends a reminder; the caller must hold mu and have called load().
+func addLocked(r Reminder) {
+	nextID = r.ID + 1
 	reminders = append(reminders, r)
 	save()
+}
+
+// cancelSimple removes all non-recurring pending reminders for an ESN and
+// returns how many were removed. Recurring alarms survive casual acks.
+func cancelSimple(esn string) int {
+	mu.Lock()
+	defer mu.Unlock()
+	load()
+	kept := reminders[:0]
+	n := 0
+	for _, r := range reminders {
+		if !r.Done && r.Recur == "" && (esn == "" || r.ESN == esn) {
+			n++
+			continue
+		}
+		if !r.Done {
+			kept = append(kept, r)
+		}
+	}
+	reminders = kept
+	save()
+	return n
+}
+
+func hasSimplePending(esn string) bool {
+	mu.Lock()
+	defer mu.Unlock()
+	load()
+	for _, r := range reminders {
+		if !r.Done && r.Recur == "" && (esn == "" || r.ESN == esn) {
+			return true
+		}
+	}
+	return false
 }
 
 func cancelAll(esn string) int {
@@ -210,7 +267,9 @@ func listText(esn string) string {
 		if r.Done || (esn != "" && r.ESN != esn) {
 			continue
 		}
-		if r.IsTimer {
+		if r.Recur != "" {
+			parts = append(parts, RecurPhrase(r.Recur)+" alarm at "+r.FireAt.Format("3:04 pm"))
+		} else if r.IsTimer {
 			parts = append(parts, "timer at "+r.FireAt.Format("3:04 pm"))
 		} else if r.IsAlarm || r.Text == "" {
 			parts = append(parts, "alarm at "+r.FireAt.Format("3:04 pm"))
@@ -230,7 +289,11 @@ func SummaryFor(esn string) string {
 	return listText(esn)
 }
 
-var ackPhrases = []string{"thank you", "thanks", "got it", "stop reminding", "cancel my reminders", "cancel"}
+// explicit cancels always work and remove everything, recurring included
+var explicitCancelPhrases = []string{"cancel my reminders", "cancel my reminder", "cancel my alarms", "cancel my alarm", "stop reminding", "cancel"}
+
+// casual acknowledgments only apply while a one-shot reminder/alarm/timer is pending
+var ackPhrases = []string{"thank you", "thanks", "got it"}
 
 // HandleText checks whether the transcribed text is a reminder-related
 // command. Returns true if it handled the phrase (and spoke to the robot).
@@ -241,16 +304,28 @@ func HandleText(esn, text string) bool {
 		return false
 	}
 
-	mu.Lock()
-	load()
-	hasPending := len(pending()) > 0
-	mu.Unlock()
+	// explicit cancels are always handled
+	for _, p := range explicitCancelPhrases {
+		if t == p {
+			n := cancelAll(esn)
+			if n == 0 {
+				speak(esn, "You don't have any reminders or alarms set.")
+				return true
+			}
+			word := "reminders"
+			if n == 1 {
+				word = "reminder"
+			}
+			speak(esn, fmt.Sprintf("Done, %d %s cancelled.", n, word))
+			return true
+		}
+	}
 
-	// acknowledgments only apply when something is actually pending
-	if hasPending {
+	// casual acks only apply when a one-shot reminder/alarm/timer is pending
+	if hasSimplePending(esn) {
 		for _, p := range ackPhrases {
 			if t == p {
-				n := cancelAll(esn)
+				n := cancelSimple(esn)
 				word := "reminders"
 				if n == 1 {
 					word = "reminder"
@@ -285,6 +360,30 @@ func HandleText(esn, text string) bool {
 	isReminder := strings.Contains(t, "remind me")
 	if !isAlarm && !isReminder {
 		return false
+	}
+
+	// recurring alarms: "wake me up every weekday at 7"
+	if isAlarm && strings.Contains(t, "every") {
+		recur, hour, minute, ok := ParseRecurringAlarm(t)
+		if !ok {
+			speak(esn, "I couldn't understand that recurring alarm. Try: wake me up every weekday at 7.")
+			return true
+		}
+		now := time.Now()
+		fireAt := NextRecur(now, hour, minute, recur)
+		mu.Lock()
+		load()
+		addLocked(Reminder{
+			ID:       nextID,
+			ESN:      esn,
+			FireAt:   fireAt,
+			NextFire: fireAt,
+			IsAlarm:  true,
+			Recur:    recur,
+		})
+		mu.Unlock()
+		speak(esn, "Got it, I'll "+RecurPhrase(recur)+" at "+fireAt.Format("3:04 pm")+".")
+		return true
 	}
 
 	now := time.Now()
