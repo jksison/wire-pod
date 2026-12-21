@@ -181,12 +181,14 @@ func SdkapiHandler(w http.ResponseWriter, r *http.Request) {
 		}
 		defer file.Close()
 
-		// Lê o conteúdo do arquivo em um slice de bytes
 		pcmFile, err := io.ReadAll(file)
 		if err != nil {
 			println("Error reading the file:", err)
 			return
 		}
+
+		esn := r.FormValue("serial")
+		loop := r.FormValue("loop") == "true"
 
 		var audioChunks [][]byte
 		for len(pcmFile) >= 1024 {
@@ -199,7 +201,7 @@ func SdkapiHandler(w http.ResponseWriter, r *http.Request) {
 			fmt.Fprint(w, "error: "+err.Error())
 			return
 		}
-		audioClient.SendMsg(&vectorpb.ExternalAudioStreamRequest{
+		err = audioClient.SendMsg(&vectorpb.ExternalAudioStreamRequest{
 			AudioRequestType: &vectorpb.ExternalAudioStreamRequest_AudioStreamPrepare{
 				AudioStreamPrepare: &vectorpb.ExternalAudioStreamPrepare{
 					AudioFrameRate: 8000,
@@ -207,25 +209,53 @@ func SdkapiHandler(w http.ResponseWriter, r *http.Request) {
 				},
 			},
 		})
-
-		for _, chunk := range audioChunks {
-			audioClient.SendMsg(&vectorpb.ExternalAudioStreamRequest{
-				AudioRequestType: &vectorpb.ExternalAudioStreamRequest_AudioStreamChunk{
-					AudioStreamChunk: &vectorpb.ExternalAudioStreamChunk{
-						AudioChunkSizeBytes: uint32(len(chunk)),
-						AudioChunkSamples:   chunk,
-					},
-				},
-			})
-			time.Sleep(time.Millisecond * 60)
+		if err != nil {
+			fmt.Fprint(w, "error: "+err.Error())
+			return
 		}
 
-		audioClient.SendMsg(&vectorpb.ExternalAudioStreamRequest{
-			AudioRequestType: &vectorpb.ExternalAudioStreamRequest_AudioStreamComplete{
-				AudioStreamComplete: &vectorpb.ExternalAudioStreamComplete{},
-			},
-		})
+		// stream in the background so looping can run until /api-sdk/stop_sound;
+		// starting a new playback cancels any loop still playing on this bot
+		done := make(chan struct{})
+		if loop {
+			registerAudioStream(esn, done)
+		}
+		go func() {
+			if loop {
+				defer unregisterAudioStream(esn, done)
+			}
+			err := streamAudio(audioChunks, loop,
+				func(chunk []byte) error {
+					return audioClient.SendMsg(&vectorpb.ExternalAudioStreamRequest{
+						AudioRequestType: &vectorpb.ExternalAudioStreamRequest_AudioStreamChunk{
+							AudioStreamChunk: &vectorpb.ExternalAudioStreamChunk{
+								AudioChunkSizeBytes: uint32(len(chunk)),
+								AudioChunkSamples:   chunk,
+							},
+						},
+					})
+				},
+				func(d time.Duration) { time.Sleep(d) },
+				done)
+			if err != nil {
+				logger.Println("sdkapp: audio stream error for " + esn + ": " + err.Error())
+			}
+			// tell Vector the stream is finished (no-op if the connection died)
+			audioClient.SendMsg(&vectorpb.ExternalAudioStreamRequest{
+				AudioRequestType: &vectorpb.ExternalAudioStreamRequest_AudioStreamComplete{
+					AudioStreamComplete: &vectorpb.ExternalAudioStreamComplete{},
+				},
+			})
+		}()
 
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprintf(w, `{"status":"ok","looping":%t}`, loop)
+		return
+
+	case r.URL.Path == "/api-sdk/stop_sound":
+		esn := r.FormValue("serial")
+		cancelAudioStream(esn)
+		fmt.Fprint(w, "done")
 		return
 
 	case r.URL.Path == "/api-sdk/get_battery":
@@ -549,23 +579,23 @@ func SdkapiHandler(w http.ResponseWriter, r *http.Request) {
 	case r.URL.Path == "/api-sdk/trigger_wake_word":
 		robotIP := vars.HostOnly(robotObj.Target)
 		consoleURL := "http://" + net.JoinHostPort(robotIP, "8889") + "/consolevarset?key=FakeButtonPressType&value=singlePressDetected"
-		
+
 		client := &http.Client{
 			Timeout: 10 * time.Second,
 		}
-		
+
 		resp, err := client.Get(consoleURL)
 		if err != nil {
 			http.Error(w, "Failed to trigger wake word: "+err.Error(), http.StatusInternalServerError)
 			return
 		}
 		defer resp.Body.Close()
-		
+
 		if resp.StatusCode != http.StatusOK {
 			http.Error(w, "Consolevars returned error", resp.StatusCode)
 			return
 		}
-		
+
 		fmt.Fprint(w, "success")
 		return
 	}

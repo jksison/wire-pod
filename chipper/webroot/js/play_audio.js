@@ -62,8 +62,9 @@ document.getElementById('fileInput').addEventListener('change', async () => {
         processedAudioBlob = await bufferToWave(resampledBuffer );
         const url = URL.createObjectURL(processedAudioBlob);
 
-        // play processed audio
+        // play processed audio (preview loop matches the checkbox)
         const audioOutput = document.getElementById('audioOutput');
+        audioOutput.loop = document.getElementById('loopCheckbox').checked;
         audioOutput.src = url;
         audioOutput.play();
 
@@ -124,14 +125,39 @@ document.getElementById('uploadButton').addEventListener('click', async () => {
     await uploadAudio(processedAudioBlob);
 });
 
+// keep the local preview in sync with the loop checkbox
+document.getElementById('loopCheckbox').addEventListener('change', (e) => {
+    document.getElementById('audioOutput').loop = e.target.checked;
+});
+
+// stop a loop that is playing on Vector
+document.getElementById('stopAudioButton').addEventListener('click', async () => {
+    try {
+        const response = await fetch('/api-sdk/stop_sound?serial=' + encodeURIComponent(esn), {
+            method: 'POST',
+        });
+        if (!response.ok) {
+            throw new Error('Error stopping audio: ' + response.statusText);
+        }
+        console.log('Loop stopped on ' + esn);
+    } catch (error) {
+        console.error('Error stopping audio:', error);
+    } finally {
+        document.getElementById('stopAudioButton').style.display = 'none';
+        document.getElementById('audioOutput').loop = false;
+    }
+});
+
 async function uploadAudio(blob) {
     const formData = new FormData();
     formData.append('sound', blob, 'processed.wav');
 
+    const loop = document.getElementById('loopCheckbox').checked;
+
     try {
         const dominio = window.location.hostname;
         esn = urlParams.get("serial");
-        const response = await fetch('/api-sdk/play_sound?serial='+esn, {
+        const response = await fetch('/api-sdk/play_sound?serial='+esn+'&loop='+loop, {
             method: 'POST',
             body: formData,
         });
@@ -142,6 +168,9 @@ async function uploadAudio(blob) {
 
         const result = await response.json();
         console.log('Audio sent successfully:', result);
+
+        // offer a stop button while the robot is looping this sound
+        document.getElementById('stopAudioButton').style.display = (loop && result.looping) ? 'inline-block' : 'none';
     } catch (error) {
         console.error('Error sending audio:', error);
     }
