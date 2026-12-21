@@ -10,6 +10,7 @@ import (
 var (
 	inMinutesRe = regexp.MustCompile(`\bin (\d+) (?:minutes?|mins?)\b`)
 	inHoursRe   = regexp.MustCompile(`\bin (\d+) hours?\b`)
+	forDurRe    = regexp.MustCompile(`\bfor (\d+) (seconds?|secs?|minutes?|mins?|hours?)\b`)
 	tomorrowRe  = regexp.MustCompile(`\btomorrow\b`)
 	atTimeRe    = regexp.MustCompile(`\bat (\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b`)
 	remindRe    = regexp.MustCompile(`\bremind me (?:that |to )?`)
@@ -44,11 +45,26 @@ func normalizeNumbers(text string) string {
 }
 
 // ParseWhen extracts a fire time from speech. Supported: "in N minutes",
-// "in an hour", "in N hours", "at H[:MM] [am|pm]" (next future occurrence),
-// and "tomorrow" (with optional time; defaults to 09:00).
+// "in an hour", "in N hours", "for N seconds/minutes/hours" (timer durations),
+// "at H[:MM] [am|pm]" (next future occurrence), and "tomorrow" (with
+// optional time; defaults to 09:00).
 func ParseWhen(text string, now time.Time) (time.Time, bool) {
 	t := normalizeNumbers(strings.ToLower(strings.TrimSpace(text)))
 
+	if m := forDurRe.FindStringSubmatch(t); m != nil {
+		n, _ := strconv.Atoi(m[1])
+		switch unit := m[2]; {
+		case strings.Contains(unit, "hour"):
+			return now.Add(time.Duration(n) * time.Hour), true
+		case strings.Contains(unit, "sec"):
+			return now.Add(time.Duration(n) * time.Second), true
+		default:
+			return now.Add(time.Duration(n) * time.Minute), true
+		}
+	}
+	if strings.Contains(t, "for an hour") {
+		return now.Add(time.Hour), true
+	}
 	if m := inMinutesRe.FindStringSubmatch(t); m != nil {
 		n, _ := strconv.Atoi(m[1])
 		return now.Add(time.Duration(n) * time.Minute), true

@@ -28,6 +28,7 @@ type Reminder struct {
 	FireAt   time.Time `json:"fireAt"`
 	NextFire time.Time `json:"nextFire"` // when to speak next (repeat logic)
 	IsAlarm  bool      `json:"isAlarm"`
+	IsTimer  bool      `json:"isTimer"`
 	Done     bool      `json:"done"`
 }
 
@@ -86,6 +87,9 @@ func speak(esn, text string) {
 }
 
 func fireMessage(r Reminder) string {
+	if r.IsTimer {
+		return "Your timer is up!"
+	}
 	if r.IsAlarm || r.Text == "" {
 		return "Wake up! It's " + r.FireAt.Format("3:04 pm") + "."
 	}
@@ -121,6 +125,10 @@ func processDue() {
 			}
 			logger.Println("Reminders: missed reminder for " + r.ESN + ", announcing")
 			speak(r.ESN, "I owe you a reminder: "+fireMessage(*r))
+			if r.IsTimer {
+				r.Done = true
+				continue
+			}
 			r.NextFire = now.Add(repeatInterval)
 		}
 	}
@@ -137,6 +145,11 @@ func processDue() {
 		}
 
 		speak(r.ESN, fireMessage(*r))
+		if r.IsTimer {
+			// timers announce once and are finished; no repeat nagging
+			r.Done = true
+			continue
+		}
 		r.NextFire = now.Add(repeatInterval)
 	}
 	// prune finished reminders so the file doesn't grow forever
@@ -150,7 +163,7 @@ func processDue() {
 	save()
 }
 
-func add(esn, text string, fireAt time.Time, isAlarm bool) {
+func add(esn, text string, fireAt time.Time, isAlarm, isTimer bool) {
 	mu.Lock()
 	defer mu.Unlock()
 	load()
@@ -161,6 +174,7 @@ func add(esn, text string, fireAt time.Time, isAlarm bool) {
 		FireAt:   fireAt,
 		NextFire: fireAt,
 		IsAlarm:  isAlarm,
+		IsTimer:  isTimer,
 	}
 	nextID++
 	reminders = append(reminders, r)
@@ -196,7 +210,9 @@ func listText(esn string) string {
 		if r.Done || (esn != "" && r.ESN != esn) {
 			continue
 		}
-		if r.IsAlarm || r.Text == "" {
+		if r.IsTimer {
+			parts = append(parts, "timer at "+r.FireAt.Format("3:04 pm"))
+		} else if r.IsAlarm || r.Text == "" {
 			parts = append(parts, "alarm at "+r.FireAt.Format("3:04 pm"))
 		} else {
 			parts = append(parts, r.Text+" at "+r.FireAt.Format("3:04 pm"))
@@ -250,6 +266,21 @@ func HandleText(esn, text string) bool {
 		return true
 	}
 
+	isTimer := strings.Contains(t, "timer for") ||
+		strings.HasPrefix(t, "set a timer") || strings.HasPrefix(t, "start a timer") ||
+		strings.HasPrefix(t, "create a timer")
+	if isTimer {
+		now := time.Now()
+		fireAt, ok := ParseWhen(t, now)
+		if !ok {
+			speak(esn, "I couldn't understand that timer. Try: set a timer for 10 minutes.")
+			return true
+		}
+		add(esn, "", fireAt, false, true)
+		speak(esn, "Got it, your timer goes off at "+fireAt.Format("3:04 pm")+".")
+		return true
+	}
+
 	isAlarm := strings.HasPrefix(t, "wake me up") || strings.HasPrefix(t, "set an alarm") || strings.HasPrefix(t, "alarm")
 	isReminder := strings.Contains(t, "remind me")
 	if !isAlarm && !isReminder {
@@ -263,7 +294,7 @@ func HandleText(esn, text string) bool {
 		return true
 	}
 	msg := ExtractMessage(t)
-	add(esn, msg, fireAt, isAlarm)
+	add(esn, msg, fireAt, isAlarm, false)
 
 	speak(esn, "Got it, I'll "+map[bool]string{true: "wake you", false: "remind you"}[isAlarm]+" at "+fireAt.Format("3:04 pm")+".")
 	return true
