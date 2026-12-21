@@ -76,8 +76,9 @@ func TestRecurringAlarmFlow(t *testing.T) {
 	if !HandleText(esn, "wake me up every weekday at 7") {
 		t.Fatal("recurring alarm phrase not handled")
 	}
-	if len(*spoken) != 1 || !strings.Contains(strings.ToLower((*spoken)[0]), "weekday") {
-		t.Fatalf("expected confirmation mentioning recurrence, got %v", *spoken)
+	conf := strings.ToLower((*spoken)[0])
+	if len(*spoken) != 1 || !strings.Contains(conf, "wake you every weekday at 7:00 am") {
+		t.Fatalf("expected grammatical 'wake you every weekday' confirmation, got %v", *spoken)
 	}
 
 	mu.Lock()

@@ -382,7 +382,7 @@ func HandleText(esn, text string) bool {
 			Recur:    recur,
 		})
 		mu.Unlock()
-		speak(esn, "Got it, I'll "+RecurPhrase(recur)+" at "+fireAt.Format("3:04 pm")+".")
+		speak(esn, "Got it, I'll wake you "+RecurPhrase(recur)+" at "+fireAt.Format("3:04 pm")+".")
 		return true
 	}
 
