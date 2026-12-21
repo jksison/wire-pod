@@ -16,6 +16,7 @@ RUN set -eux; \
     apt-get install -y --no-install-recommends \ 
         build-essential \ 
         ca-certificates \ 
+        cmake \ 
         curl \ 
         git \ 
         libasound2-dev \ 
