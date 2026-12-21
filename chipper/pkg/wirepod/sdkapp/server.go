@@ -223,6 +223,11 @@ func SdkapiHandler(w http.ResponseWriter, r *http.Request) {
 			defer unregisterAudioStream(esn, done)
 			err := streamAudio(audioChunks, loop,
 				func(chunk []byte) error {
+					// keep the idle reaper away: background streaming doesn't
+					// generate API requests, so touch on every chunk or the
+					// robot gets closed (cancelling this very stream) after
+					// robotIdleTimeout of "inactivity"
+					robotObj.touch()
 					return audioClient.SendMsg(&vectorpb.ExternalAudioStreamRequest{
 						AudioRequestType: &vectorpb.ExternalAudioStreamRequest_AudioStreamChunk{
 							AudioStreamChunk: &vectorpb.ExternalAudioStreamChunk{
