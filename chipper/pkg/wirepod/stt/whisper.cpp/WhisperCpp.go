@@ -3,6 +3,7 @@ package wirepod_whispercpp
 import (
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"io"
 	"math"
 	"os"
@@ -103,7 +104,10 @@ func STT(req sr.SpeechRequest) (string, error) {
 		return "", err
 	}
 	transcribedText = strings.ToLower(transcribedText)
-	logger.Println("Bot " + req.Device + " Transcribed text: " + transcribedText)
+	// captured-audio duration helps diagnose truncation: ~6000ms means the
+	// firmware streaming timeout cut us off; much less means early VAD end
+	logger.Println("Bot " + req.Device + " captured " + fmt.Sprint(len(req.DecodedMicData)/32) +
+		"ms of audio. Transcribed text: " + transcribedText)
 	return transcribedText, nil
 }
 
