@@ -27,5 +27,8 @@ chipper/useepod
 chipper/source.sh
 .env
 
-# root-owned leftover; unused by the image (see 2026-12 build failure)
+.git
+# root-owned leftover, unused by the image; if it ever reappears owned by
+# root, BuildKit's context walker fails on it even when excluded here -
+# remove or chown it (see 2026-12 build failure)
 certs
