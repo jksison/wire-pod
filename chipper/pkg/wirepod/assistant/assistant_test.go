@@ -47,7 +47,7 @@ func TestHandlesStatusAndVisionPhrases(t *testing.T) {
 	captureSpeak(t)
 	// these will fail to reach the robot, but must still be "handled"
 	// (they speak an error line rather than falling through to the LLM)
-	for _, phrase := range []string{"how's your battery", "go charge yourself", "what do you see"} {
+	for _, phrase := range []string{"how's your battery", "go charge yourself", "what do you see", "whats in front of you"} {
 		if !HandleText("ESN", phrase) {
 			t.Errorf("expected %q to be handled", phrase)
 		}

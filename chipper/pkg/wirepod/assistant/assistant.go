@@ -43,7 +43,7 @@ func HandleText(esn, text string) bool {
 	case t == "good morning":
 		goodMorning(esn)
 		return true
-	case strings.Contains(t, "what do you see"):
+	case strings.Contains(t, "what do you see") || strings.Contains(t, "in front of you"):
 		whatDoYouSee(esn)
 		return true
 	}

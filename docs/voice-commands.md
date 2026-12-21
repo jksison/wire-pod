@@ -1,0 +1,118 @@
+# Vector Voice Commands Reference
+
+Everything Vector understands out of the box on top of the standard
+wire-pod intents. All commands work in natural speech; Whisper/Vosk
+transcription quirks (spelled-out numbers, trailing punctuation) are
+handled automatically.
+
+Commands are matched after reminders and before the LLM/knowledge path,
+so they always win over a chat reply.
+
+---
+
+## ⏱️ Timers
+
+Set a countdown; Vector announces when it's up, once.
+
+| Say | What happens |
+| --- | --- |
+| "Set a timer for 10 minutes" | Countdown starts; "Your timer is up!" fires at the end |
+| "Start a timer for 30 seconds" | Same, in seconds |
+| "Set a timer for 2 hours" / "timer for an hour" | Hour-scale timers |
+
+- Numbers may be digits or words ("for ten minutes").
+- Timers appear in reminder listings as "timer at 3:45 pm".
+- A timer fires exactly once, then disappears — no repeat nagging.
+
+## ⏰ One-shot reminders & alarms
+
+| Say | What happens |
+| --- | --- |
+| "Remind me to take my meds in 20 minutes" | Reminder with a message |
+| "Remind me to call Mom at 7" | Time-based reminder |
+| "Wake me up at 6:30 am" | Alarm ("Wake up! It's 6:30 am.") |
+| "What are my reminders?" | Reads out everything pending |
+| "Thanks" / "Got it" | Cancels pending one-shot reminders |
+| "Cancel my reminders" | Explicitly cancels everything, including recurring alarms |
+
+- Times understood: "in N minutes/hours", "in an hour", "at H[:MM] [am|pm]",
+  "tomorrow (at N)".
+- Unacknowledged one-shots repeat every 5 minutes for up to 30 minutes,
+  then give up.
+
+## 🔁 Recurring alarms
+
+The deferred v1 feature — alarms that keep going.
+
+| Say | What happens |
+| --- | --- |
+| "Wake me up every weekday at 7" | Mon–Fri alarm |
+| "Wake me every day at 6:30 am" | Daily alarm |
+| "Alarm every Saturday at 9" / "every Monday at 8 pm" | Single-day-of-week alarm |
+| "Wake me up every weekend at 10" | Sat + Sun alarm |
+
+- Recurring alarms never give up and are never cancelled by a casual
+  "thanks" — only "cancel my reminders" (or the same via the web UI) removes them.
+- Occurrences missed while Vector was powered off are silently rescheduled;
+  he won't announce a stale 7 am alarm at 3 pm.
+
+## 🌅 Good morning routine
+
+| Say | What happens |
+| --- | --- |
+| "Good morning" | Spoken bundle: current time + today's weather (if configured) + a summary of pending reminders |
+
+Example: *"Good morning! It's 7:02 am. It's cloudy and 4 degrees outside in
+Toronto. You have no reminders."*
+
+## 👀 Camera vision
+
+| Say | What happens |
+| --- | --- |
+| "What do you see?" | Vector takes a photo and your configured LLM describes it aloud |
+| "What's in front of you?" | Same (matches "what do you see" phrasing family) |
+
+Requires a knowledge/LLM provider with image support (e.g. local Qwen-VL via
+the custom OpenAI-compatible endpoint). Two-to-one hundred second budget per
+request; graceful spoken errors if the camera or model is unavailable.
+
+## 🔋 Robot status & charging
+
+| Say | What happens |
+| --- | --- |
+| "How's your battery?" / "battery status" | "My battery is normal and I'm charging." |
+| "Go charge yourself" / "go home" / "return to charger" | Vector drives onto his charging platform |
+
+## 🧠 Memory
+
+Facts you tell Vector are injected into the LLM's system prompt, so free-form
+chat actually knows your life.
+
+| Say | What happens |
+| --- | --- |
+| "Remember that the spare keys are in the drawer" | Stores a fact (up to 50) |
+| "What do you remember?" | Reads back a sample of stored facts |
+| "Forget everything" | Clears the memory store |
+
+Stored in `assistantMemory.json` next to `reminders.json`.
+
+## 🎲 Fun
+
+| Say | What happens |
+| --- | --- |
+| "Flip a coin" | Heads or tails |
+| "Roll a dice" / "roll a d20" | Random number, spoken |
+
+---
+
+## Implementation notes
+
+- Reminders/timers/alarms: `chipper/pkg/wirepod/reminders/` (scheduler in
+  `reminders.go`, speech parsing in `parser.go`).
+- Everything else: `chipper/pkg/wirepod/assistant/`, wired into the voice
+  pipeline via `ttr.ProcessTextAll` and hooked up in `ttr.LoadPlugins`.
+- Phrase matching is exact-prefix/contains on lowercased, de-punctuated
+  transcription — extend the switches in `reminders.HandleText` /
+  `assistant.HandleText` to add phrases.
+- Tests: `reminders_test.go`, `timers_test.go`, `recurring_test.go`,
+  `assistant_test.go`.

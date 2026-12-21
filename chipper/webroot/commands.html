@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <title>Wire-Pod Voice Commands</title>
+  <!-- Meta Apple tags for a PWA like experience. -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="theme-color" content="#1e1e1e">
+  <link rel="stylesheet" type="text/css" href="css/style.css" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="stylesheet" type="text/css" href="/fontawesome/css/fa-solid.min.css" />
+  <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate, max-age=0">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="Thu, 01 Jan 1970 00:00:00 GMT">
+  <style>
+    .cmd-section {
+      margin: 1.5em 0;
+    }
+
+    .cmd-section h2 {
+      margin-bottom: 0.4em;
+    }
+
+    .cmd-section p.desc {
+      opacity: 0.8;
+      margin-top: 0;
+    }
+
+    table.cmd-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 0.5em;
+    }
+
+    table.cmd-table td {
+      padding: 0.45em 0.75em;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      vertical-align: top;
+    }
+
+    table.cmd-table td.phrase {
+      white-space: nowrap;
+      width: 40%;
+    }
+
+    table.cmd-table code {
+      font-family: 'DroidSans', monospace;
+      background: rgba(255, 255, 255, 0.07);
+      border-radius: 4px;
+      padding: 0.15em 0.5em;
+    }
+
+    table.cmd-table td.example {
+      opacity: 0.75;
+      font-style: italic;
+    }
+  </style>
+</head>
+
+<body>
+  <div id="outer">
+    <div id="content" class="">
+      <h1>Voice Commands</h1>
+      <hr />
+      <div class="main-nav-parent">
+        <div class="main-nav-child">
+          <a href="index.html"><i class="fa-solid fa-reply"></i><br />Back</a>
+        </div>
+      </div>
+      <hr />
+
+      <div class="cmd-section">
+        <h2><i class="fa-solid fa-hourglass-half"></i> Timers</h2>
+        <p class="desc">Countdown timers. Vector announces once when the timer is up, then it's done &mdash; no repeat nagging.</p>
+        <table class="cmd-table">
+          <tr>
+            <td class="phrase"><code>"Set a timer for 10 minutes"</code></td>
+            <td>Starts a countdown of any length (seconds, minutes, or hours)</td>
+          </tr>
+          <tr>
+            <td class="phrase"><code>"Start a timer for 30 seconds"</code></td>
+            <td class="example">Later: "Your timer is up!"</td>
+          </tr>
+          <tr>
+            <td class="phrase"><code>"Set a timer for 2 hours"</code></td>
+            <td>Also understands spelled-out numbers ("for ten minutes")</td>
+          </tr>
+        </table>
+      </div>
+
+      <div class="cmd-section">
+        <h2><i class="fa-solid fa-bell"></i> Reminders &amp; Alarms</h2>
+        <p class="desc">One-shot reminders and alarms. Unacknowledged one-shots repeat every 5 minutes for up to 30 minutes.</p>
+        <table class="cmd-table">
+          <tr>
+            <td class="phrase"><code>"Remind me to take my meds in 20 minutes"</code></td>
+            <td>Reminder with a spoken message</td>
+          </tr>
+          <tr>
+            <td class="phrase"><code>"Remind me to call Mom at 7"</code></td>
+            <td>Times: "in N minutes/hours", "at 7", "at 6:30 am", "tomorrow"</td>
+          </tr>
+          <tr>
+            <td class="phrase"><code>"Wake me up at 6:30 am"</code></td>
+            <td class="example">Later: "Wake up! It's 6:30 am."</td>
+          </tr>
+          <tr>
+            <td class="phrase"><code>"What are my reminders?"</code></td>
+            <td>Reads out everything pending</td>
+          </tr>
+          <tr>
+            <td class="phrase"><code>"Thanks"</code> / <code>"Got it"</code></td>
+            <td>Cancels pending one-shot reminders</td>
+          </tr>
+          <tr>
+            <td class="phrase"><code>"Cancel my reminders"</code></td>
+            <td>Explicitly cancels everything, including recurring alarms</td>
+          </tr>
+        </table>
+      </div>
+
+      <div class="cmd-section">
+        <h2><i class="fa-solid fa-repeat"></i> Recurring Alarms</h2>
+        <p class="desc">Alarms that keep going. They never give up, survive casual "thanks", and quietly skip occurrences missed while Vector was off.</p>
+        <table class="cmd-table">
+          <tr>
+            <td class="phrase"><code>"Wake me up every weekday at 7"</code></td>
+            <td>Monday through Friday</td>
+          </tr>
+          <tr>
+            <td class="phrase"><code>"Wake me every day at 6:30 am"</code></td>
+            <td>Daily</td>
+          </tr>
+          <tr>
+            <td class="phrase"><code>"Alarm every Saturday at 9"</code></td>
+            <td>Any single day of the week</td>
+          </tr>
+          <tr>
+            <td class="phrase"><code>"Wake me up every weekend at 10"</code></td>
+            <td>Saturdays and Sundays</td>
+          </tr>
+        </table>
+      </div>
+
+      <div class="cmd-section">
+        <h2><i class="fa-solid fa-sun"></i> Good Morning Routine</h2>
+        <p class="desc">One phrase, everything you need to know.</p>
+        <table class="cmd-table">
+          <tr>
+            <td class="phrase"><code>"Good morning"</code></td>
+            <td class="example">"Good morning! It's 7:02 am. It's cloudy and 4 degrees outside. You have no reminders."</td>
+          </tr>
+        </table>
+      </div>
+
+      <div class="cmd-section">
+        <h2><i class="fa-solid fa-camera"></i> Camera Vision</h2>
+        <p class="desc">Vector takes a photo and your configured LLM (with image support, e.g. local Qwen-VL) describes it aloud.</p>
+        <table class="cmd-table">
+          <tr>
+            <td class="phrase"><code>"What do you see?"</code></td>
+            <td class="example">"A half-eaten sandwich and your left shoe."</td>
+          </tr>
+          <tr>
+            <td class="phrase"><code>"What's in front of you?"</code></td>
+            <td>Same vision pipeline</td>
+          </tr>
+        </table>
+      </div>
+
+      <div class="cmd-section">
+        <h2><i class="fa-solid fa-battery-half"></i> Robot Status &amp; Charging</h2>
+        <table class="cmd-table">
+          <tr>
+            <td class="phrase"><code>"How's your battery?"</code></td>
+            <td class="example">"My battery is normal and I'm charging."</td>
+          </tr>
+          <tr>
+            <td class="phrase"><code>"Go charge yourself"</code> / <code>"Go home"</code></td>
+            <td>Vector drives onto his charging platform</td>
+          </tr>
+        </table>
+      </div>
+
+      <div class="cmd-section">
+        <h2><i class="fa-solid fa-brain"></i> Memory</h2>
+        <p class="desc">Facts you tell Vector are fed to the LLM, so free-form chat knows your life. Stored in assistantMemory.json.</p>
+        <table class="cmd-table">
+          <tr>
+            <td class="phrase"><code>"Remember that the spare keys are in the drawer"</code></td>
+            <td>Stores a fact (up to 50)</td>
+          </tr>
+          <tr>
+            <td class="phrase"><code>"What do you remember?"</code></td>
+            <td>Reads back a sample of stored facts</td>
+          </tr>
+          <tr>
+            <td class="phrase"><code>"Forget everything"</code></td>
+            <td>Clears the memory store</td>
+          </tr>
+        </table>
+      </div>
+
+      <div class="cmd-section">
+        <h2><i class="fa-solid fa-dice"></i> Fun</h2>
+        <table class="cmd-table">
+          <tr>
+            <td class="phrase"><code>"Flip a coin"</code></td>
+            <td class="example">"Heads!"</td>
+          </tr>
+          <tr>
+            <td class="phrase"><code>"Roll a dice"</code> / <code>"Roll a d20"</code></td>
+            <td>Random number, spoken</td>
+          </tr>
+        </table>
+      </div>
+
+      <hr />
+      <p style="opacity:0.6">Full details and implementation notes: <code>docs/voice-commands.md</code> in the wire-pod repository.</p>
+    </div>
+  </div>
+</body>
+
+</html>
