@@ -136,7 +136,15 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     cd /src/whisper.cpp; \
     git checkout 7fd6fa809749078aa00edf945e959c898f2bd1af; \
     rm -rf build; \
-    cmake -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_OPENMP=OFF -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_EXAMPLES=OFF; \
+    GGML_ARCH_FLAGS=""; \
+    if [ "${GOARCH_VALUE}" = "arm64" ]; then \
+        # ggml's -mcpu=native probing fails inside container VMs, leaving \
+        # NEON intrinsics compiled without dotprod/i8mm target flags \
+        # ("target specific option mismatch"). Set the arch explicitly; \
+        # armv8.2-a+dotprod+i8mm covers Apple Silicon and modern server ARM. \
+        GGML_ARCH_FLAGS="-DGGML_NATIVE=OFF -DGGML_CPU_ARM_ARCH=armv8.2-a+dotprod+i8mm"; \
+    fi; \
+    cmake -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_OPENMP=OFF -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_EXAMPLES=OFF ${GGML_ARCH_FLAGS}; \
     cmake --build build --config Release -j"$(nproc)"; \
     cd /src/chipper; \
     echo "Building chipper with whisper.cpp STT..."; \
