@@ -14,6 +14,7 @@ import (
 	"github.com/fforchino/vector-go-sdk/pkg/vectorpb"
 	"github.com/kercre123/wire-pod/chipper/pkg/logger"
 	"github.com/kercre123/wire-pod/chipper/pkg/vars"
+	"github.com/kercre123/wire-pod/chipper/pkg/wirepod/speechrate"
 	"github.com/sashabaranov/go-openai"
 )
 
@@ -296,7 +297,7 @@ func DoSayText(input string, robot *vector.Vector) error {
 		&vectorpb.SayTextRequest{
 			Text:           input,
 			UseVectorVoice: true,
-			DurationScalar: 0.95,
+			DurationScalar: 0.95 * speechrate.Get(),
 		},
 	)
 	return nil
@@ -410,7 +411,7 @@ func DoGetImage(msgs []openai.ChatCompletionMessage, param string, robot *vector
 			&vectorpb.SayTextRequest{
 				Text:           fmt.Sprint(i),
 				UseVectorVoice: true,
-				DurationScalar: 1.05,
+				DurationScalar: 1.05 * speechrate.Get(),
 			},
 		)
 		if stopImaging {

@@ -38,6 +38,7 @@ var (
 	CustomIntentsPath string = "./customIntents.json"
 	RemindersPath     string = "./reminders.json"
 	MemoryPath        string = "./assistantMemory.json"
+	SpeechRatePath    string = "./speechRate.json"
 	BotConfigsPath    string = "./botConfig.json"
 	BotInfoPath       string = "./jdocs/botSdkInfo.json"
 	BotInfoName       string = "botSdkInfo.json"
@@ -255,6 +256,7 @@ func Init() {
 		CustomIntentsPath = join(podDir, CustomIntentsPath)
 		RemindersPath = join(podDir, RemindersPath)
 		MemoryPath = join(podDir, MemoryPath)
+		SpeechRatePath = join(podDir, SpeechRatePath)
 		BotConfigsPath = join(podDir, BotConfigsPath)
 		BotInfoPath = JdocsDir + "/" + BotInfoName
 		VoskModelPath = join(podDir, "./vosk/models/")

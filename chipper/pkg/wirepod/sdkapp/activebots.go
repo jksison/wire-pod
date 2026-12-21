@@ -19,7 +19,6 @@ type activeBot struct {
 	SecondsSeen int64  `json:"seconds_since_seen"`
 }
 
-
 func activeBotsHandler(w http.ResponseWriter) {
 	bots := []activeBot{}
 	for _, robot := range vars.GetBotInfo().Robots {

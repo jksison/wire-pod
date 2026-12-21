@@ -7,6 +7,7 @@ import (
 	"github.com/fforchino/vector-go-sdk/pkg/vector"
 	"github.com/fforchino/vector-go-sdk/pkg/vectorpb"
 	"github.com/kercre123/wire-pod/chipper/pkg/logger"
+	"github.com/kercre123/wire-pod/chipper/pkg/wirepod/speechrate"
 )
 
 func sayText(robot *vector.Vector, text string) {
@@ -65,7 +66,7 @@ func sayText(robot *vector.Vector, text string) {
 				&vectorpb.SayTextRequest{
 					Text:           text,
 					UseVectorVoice: true,
-					DurationScalar: 1.0,
+					DurationScalar: speechrate.Get(),
 				},
 			)
 			stop <- true

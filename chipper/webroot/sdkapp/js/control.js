@@ -363,3 +363,29 @@ function sendControlRequests() {
     }
   }
 }
+
+// speech speed (duration scalar; lower = faster)
+function loadSpeechRate() {
+  fetch('/api-sdk/get_speech_rate?serial=' + esn)
+    .then((r) => r.json())
+    .then((d) => {
+      document.getElementById('speechRateInput').value = d.rate;
+      document.getElementById('speechRateStatus').innerText = 'Current: ' + d.rate + ' (lower = faster, higher = slower)';
+    })
+    .catch(() => {});
+}
+
+function setSpeechRate() {
+  const v = document.getElementById('speechRateInput').value;
+  fetch('/api-sdk/set_speech_rate?rate=' + encodeURIComponent(v) + '&serial=' + esn, { method: 'POST' })
+    .then((r) => r.json())
+    .then((d) => {
+      document.getElementById('speechRateInput').value = d.rate;
+      document.getElementById('speechRateStatus').innerText = 'Set to ' + d.rate + ' (lower = faster, higher = slower)';
+    })
+    .catch(() => {
+      document.getElementById('speechRateStatus').innerText = 'Error setting speech speed';
+    });
+}
+
+document.addEventListener('DOMContentLoaded', loadSpeechRate);

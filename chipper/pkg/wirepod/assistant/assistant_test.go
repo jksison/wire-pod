@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/kercre123/wire-pod/chipper/pkg/vars"
+	"github.com/kercre123/wire-pod/chipper/pkg/wirepod/speechrate"
 )
 
 // captureSpeak stubs the Speak hook and returns the slice of spoken text.
@@ -123,5 +124,50 @@ func TestStopPhraseInterruptsActiveAudio(t *testing.T) {
 		if !strings.Contains(strings.ToLower(s), "stop") {
 			t.Errorf("unexpected confirmation: %q", s)
 		}
+	}
+}
+
+func TestSpeechRatePhrases(t *testing.T) {
+	spoken := captureSpeak(t)
+	vars.SpeechRatePath = filepath.Join(t.TempDir(), "speechRate.json")
+	speechrate.Set(speechrate.Default)
+
+	if !HandleText("ESN", "speak faster") {
+		t.Fatal("speak faster not handled")
+	}
+	if got := speechrate.Get(); got >= speechrate.Default {
+		t.Errorf("expected faster (lower scalar), got %v", got)
+	}
+
+	if !HandleText("ESN", "slow down") {
+		t.Fatal("slow down not handled")
+	}
+	if got := speechrate.Get(); got <= speechrate.Default-speechrate.Step {
+		t.Errorf("expected slower after slow down, got %v", got)
+	}
+
+	if !HandleText("ESN", "speak normally") {
+		t.Fatal("speak normally not handled")
+	}
+	if got := speechrate.Get(); got != speechrate.Default {
+		t.Errorf("expected reset to default, got %v", got)
+	}
+
+	// clamping: hammer the fast edge, then confirm the boundary message
+	for i := 0; i < 50; i++ {
+		HandleText("ESN", "speak faster")
+	}
+	if got := speechrate.Get(); got != speechrate.Min {
+		t.Errorf("expected clamp at min, got %v", got)
+	}
+	*spoken = nil
+	HandleText("ESN", "speak faster")
+	if len(*spoken) == 0 || !strings.Contains(strings.ToLower((*spoken)[len(*spoken)-1]), "fast") {
+		t.Errorf("expected boundary acknowledgement, got %v", *spoken)
+	}
+
+	// unrelated text passes through
+	if HandleText("ESN", "speak of the devil") {
+		t.Error("unrelated speech phrase should pass through")
 	}
 }

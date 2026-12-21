@@ -20,6 +20,7 @@ import (
 	"github.com/kercre123/wire-pod/chipper/pkg/logger"
 	"github.com/kercre123/wire-pod/chipper/pkg/vars"
 	"github.com/kercre123/wire-pod/chipper/pkg/wirepod/assistant"
+	"github.com/kercre123/wire-pod/chipper/pkg/wirepod/speechrate"
 	"github.com/sashabaranov/go-openai"
 )
 
@@ -571,7 +572,7 @@ func KGSim(esn string, textToSay string) error {
 					&vectorpb.SayTextRequest{
 						Text:           str + ".",
 						UseVectorVoice: true,
-						DurationScalar: 1.0,
+						DurationScalar: speechrate.Get(),
 					},
 				)
 				if err != nil {

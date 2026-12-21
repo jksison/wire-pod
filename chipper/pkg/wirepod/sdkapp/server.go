@@ -21,6 +21,7 @@ import (
 	"github.com/kercre123/wire-pod/chipper/pkg/logger"
 	"github.com/kercre123/wire-pod/chipper/pkg/scripting"
 	"github.com/kercre123/wire-pod/chipper/pkg/vars"
+	"github.com/kercre123/wire-pod/chipper/pkg/wirepod/speechrate"
 )
 
 var serverFiles string = "./webroot/sdkapp"
@@ -46,6 +47,21 @@ func SdkapiHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.URL.Path == "/api-sdk/set_bot_name" {
 		setBotNameHandler(w, r)
+		return
+	}
+	// speech rate is pod-global state; no robot connection needed
+	if r.URL.Path == "/api-sdk/set_speech_rate" {
+		rate64, err := strconv.ParseFloat(r.FormValue("rate"), 32)
+		if err != nil {
+			http.Error(w, "rate must be a number between 0.5 and 2", http.StatusBadRequest)
+			return
+		}
+		applied := speechrate.Set(float32(rate64))
+		fmt.Fprintf(w, `{"rate":%g}`, applied)
+		return
+	}
+	if r.URL.Path == "/api-sdk/get_speech_rate" {
+		fmt.Fprintf(w, `{"rate":%g}`, speechrate.Get())
 		return
 	}
 	robotObj, err := getRobot(r.FormValue("serial"))
@@ -351,7 +367,7 @@ func SdkapiHandler(w http.ResponseWriter, r *http.Request) {
 		robot.Conn.SayText(
 			ctx,
 			&vectorpb.SayTextRequest{
-				DurationScalar: 1,
+				DurationScalar: speechrate.Get(),
 				UseVectorVoice: true,
 				Text:           r.FormValue("text"),
 			},

@@ -96,6 +96,21 @@ chat actually knows your life.
 
 Stored in `assistantMemory.json` next to `reminders.json`.
 
+## 🗣️ Speech speed
+
+| Say | What happens |
+| --- | --- |
+| "Speak faster" / "Speed up" | Speaking speed step down (lower duration scalar) |
+| "Speak slower" / "Slow down" | Speaking speed step up |
+| "Speak normally" | Reset to default speed |
+
+- Steps of 0.15, clamped to a scalar range of 0.5–2.0; persisted in
+  `speechRate.json` across reboots.
+- Applies to all spoken output (LLM replies, reminders, confirmations);
+  expressive flourishes scale relative to your setting.
+- Web UI equivalent: **Speech Speed** section on the control page, or
+  `POST /api-sdk/set_speech_rate?rate=<0.5..2>` / `GET /api-sdk/get_speech_rate`.
+
 ## 🔇 Interrupting Audio
 
 | Say | What happens |
