@@ -14,6 +14,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/fforchino/vector-go-sdk/pkg/vectorpb"
@@ -219,6 +220,10 @@ func SdkapiHandler(w http.ResponseWriter, r *http.Request) {
 		// registered, and starting a new playback replaces any current one
 		done := make(chan struct{})
 		registerAudioStream(esn, done)
+		start := time.Now()
+		var chunksSent int64
+		logger.Println("sdkapp: audio stream starting for " + esn + ": loop=" + strconv.FormatBool(loop) +
+			", chunks=" + strconv.Itoa(len(audioChunks)) + " (~" + strconv.Itoa(len(audioChunks)*64/1000) + "s per pass)")
 		go func() {
 			defer unregisterAudioStream(esn, done)
 			err := streamAudio(audioChunks, loop,
@@ -228,6 +233,11 @@ func SdkapiHandler(w http.ResponseWriter, r *http.Request) {
 					// robot gets closed (cancelling this very stream) after
 					// robotIdleTimeout of "inactivity"
 					robotObj.touch()
+					n := atomic.AddInt64(&chunksSent, 1)
+					if n%900 == 0 {
+						logger.Println("sdkapp: audio stream for " + esn + " still going: " + strconv.FormatInt(n, 10) +
+							" chunks sent, " + time.Since(start).Round(time.Second).String() + " elapsed")
+					}
 					return audioClient.SendMsg(&vectorpb.ExternalAudioStreamRequest{
 						AudioRequestType: &vectorpb.ExternalAudioStreamRequest_AudioStreamChunk{
 							AudioStreamChunk: &vectorpb.ExternalAudioStreamChunk{
@@ -240,7 +250,11 @@ func SdkapiHandler(w http.ResponseWriter, r *http.Request) {
 				func(d time.Duration) { time.Sleep(d) },
 				done)
 			if err != nil {
-				logger.Println("sdkapp: audio stream error for " + esn + ": " + err.Error())
+				logger.Println("sdkapp: audio stream ERROR for " + esn + " after " + strconv.FormatInt(atomic.LoadInt64(&chunksSent), 10) +
+					" chunks, " + time.Since(start).Round(time.Second).String() + ": " + err.Error())
+			} else {
+				logger.Println("sdkapp: audio stream finished for " + esn + ": " + strconv.FormatInt(atomic.LoadInt64(&chunksSent), 10) +
+					" chunks, " + time.Since(start).Round(time.Second).String() + " elapsed (cancelled or end-of-stream)")
 			}
 			// tell Vector the stream is finished (no-op if the connection died)
 			audioClient.SendMsg(&vectorpb.ExternalAudioStreamRequest{
@@ -256,6 +270,7 @@ func SdkapiHandler(w http.ResponseWriter, r *http.Request) {
 
 	case r.URL.Path == "/api-sdk/stop_sound":
 		esn := r.FormValue("serial")
+		logger.Println("sdkapp: stop_sound requested for " + esn + ", wasPlaying=" + strconv.FormatBool(AudioPlaying(esn)))
 		cancelAudioStream(esn)
 		fmt.Fprint(w, "done")
 		return
