@@ -96,6 +96,20 @@ chat actually knows your life.
 
 Stored in `assistantMemory.json` next to `reminders.json`.
 
+## 🔇 Interrupting Audio
+
+| Say | What happens |
+| --- | --- |
+| "Stop" / "Stop playing" / "Stop the music" / "Interrupt" | Immediately interrupts any audio Vector is streaming (Play Audio panel, loops included) and confirms with "Stopped." |
+
+- Only active while audio is actually streaming — otherwise "stop" falls
+  through to Vector's native stop intent untouched.
+- The web UI equivalent: **Stop Audio** button, or
+  `POST /api-sdk/stop_sound?serial=<esn>`.
+- Limitation: native text-to-speech (chat replies via SayText) can't be
+  interrupted this way — Vector's external interface exposes no stop-TTS RPC.
+  Tapping his head still interrupts an in-progress LLM response.
+
 ## 🎲 Fun
 
 | Say | What happens |

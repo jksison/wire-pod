@@ -214,16 +214,13 @@ func SdkapiHandler(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		// stream in the background so looping can run until /api-sdk/stop_sound;
-		// starting a new playback cancels any loop still playing on this bot
+		// stream in the background so it can be interrupted (via
+		// /api-sdk/stop_sound or a voice "stop"); every active stream is
+		// registered, and starting a new playback replaces any current one
 		done := make(chan struct{})
-		if loop {
-			registerAudioStream(esn, done)
-		}
+		registerAudioStream(esn, done)
 		go func() {
-			if loop {
-				defer unregisterAudioStream(esn, done)
-			}
+			defer unregisterAudioStream(esn, done)
 			err := streamAudio(audioChunks, loop,
 				func(chunk []byte) error {
 					return audioClient.SendMsg(&vectorpb.ExternalAudioStreamRequest{

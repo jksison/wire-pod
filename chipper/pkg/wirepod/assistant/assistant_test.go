@@ -94,3 +94,34 @@ func TestGoodMorningIsHandled(t *testing.T) {
 		t.Errorf("unexpected spoken output: %v", *spoken)
 	}
 }
+
+func TestStopPhrasePassesThroughWhenNoAudio(t *testing.T) {
+	captureSpeak(t)
+	// nothing is streaming, so "stop" must fall through to native intents
+	for _, phrase := range []string{"stop", "stop playing", "stop the music"} {
+		if HandleText("ESN", phrase) {
+			t.Errorf("%q should pass through when no audio is playing", phrase)
+		}
+	}
+}
+
+func TestStopPhraseInterruptsActiveAudio(t *testing.T) {
+	spoken := captureSpeak(t)
+	origCancel := CancelAudioFn
+	CancelAudioFn = func(esn string) bool { return true }
+	t.Cleanup(func() { CancelAudioFn = origCancel })
+
+	for _, phrase := range []string{"stop", "stop playing", "stop the audio", "interrupt"} {
+		if !HandleText("ESN", phrase) {
+			t.Errorf("%q should be handled while audio is playing", phrase)
+		}
+	}
+	if len(*spoken) != 4 {
+		t.Errorf("expected a confirmation per interrupt, got %v", *spoken)
+	}
+	for _, s := range *spoken {
+		if !strings.Contains(strings.ToLower(s), "stop") {
+			t.Errorf("unexpected confirmation: %q", s)
+		}
+	}
+}

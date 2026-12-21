@@ -51,14 +51,32 @@ func registerAudioStream(esn string, done chan struct{}) {
 	audioStreams[esn] = done
 }
 
-// cancelAudioStream stops the looping stream playing on this bot, if any.
+// cancelAudioStream stops the stream playing on this bot, if any.
 func cancelAudioStream(esn string) {
+	CancelAudio(esn)
+}
+
+// AudioPlaying reports whether this bot has an audio stream in flight.
+func AudioPlaying(esn string) bool {
 	audioStreamsMu.Lock()
 	defer audioStreamsMu.Unlock()
-	if ch, ok := audioStreams[esn]; ok {
-		close(ch)
-		delete(audioStreams, esn)
+	_, ok := audioStreams[esn]
+	return ok
+}
+
+// CancelAudio interrupts whatever audio this bot is streaming and reports
+// whether anything was actually playing. Used by the stop endpoint and by
+// voice interrupts ("stop") routed through the assistant package.
+func CancelAudio(esn string) bool {
+	audioStreamsMu.Lock()
+	defer audioStreamsMu.Unlock()
+	ch, ok := audioStreams[esn]
+	if !ok {
+		return false
 	}
+	close(ch)
+	delete(audioStreams, esn)
+	return true
 }
 
 // unregisterAudioStream removes the stream only if it is still the current

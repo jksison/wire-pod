@@ -34,6 +34,8 @@ func HandleText(esn, text string) bool {
 	}
 
 	switch {
+	case handleAudioInterrupt(t, esn):
+		return true
 	case handleFun(t, esn):
 		return true
 	case handleRobotStatus(t, esn):

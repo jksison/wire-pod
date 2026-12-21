@@ -76,3 +76,40 @@ func TestStreamAudioDoneBeforeStart(t *testing.T) {
 		t.Fatalf("expected clean stop before sending, err=%v sent=%d", err, sent)
 	}
 }
+
+func TestRegistryPlayingAndCancel(t *testing.T) {
+	// clean up any state from other tests
+	cancelAudioStream("REGTEST")
+
+	if AudioPlaying("REGTEST") {
+		t.Fatal("expected nothing playing initially")
+	}
+	if CancelAudio("REGTEST") {
+		t.Fatal("cancel with no active stream should report false")
+	}
+
+	done := make(chan struct{})
+	registerAudioStream("REGTEST", done)
+	if !AudioPlaying("REGTEST") {
+		t.Fatal("expected stream to be registered as playing")
+	}
+	select {
+	case <-done:
+		t.Fatal("stream should not be cancelled yet")
+	default:
+	}
+	if !CancelAudio("REGTEST") {
+		t.Fatal("cancel of active stream should report true")
+	}
+	select {
+	case <-done:
+	default:
+		t.Fatal("cancel should close the done channel")
+	}
+	if AudioPlaying("REGTEST") {
+		t.Fatal("stream should be gone after cancel")
+	}
+	if CancelAudio("REGTEST") {
+		t.Fatal("double cancel should report false")
+	}
+}
