@@ -19,6 +19,7 @@ import (
 	"github.com/kercre123/wire-pod/chipper/pkg/botconn"
 	"github.com/kercre123/wire-pod/chipper/pkg/logger"
 	"github.com/kercre123/wire-pod/chipper/pkg/vars"
+	"github.com/kercre123/wire-pod/chipper/pkg/wirepod/assistant"
 	"github.com/sashabaranov/go-openai"
 )
 
@@ -130,6 +131,11 @@ func CreateAIReq(transcribedText, esn string, gpt3tryagain, isKG bool) openai.Ch
 	}
 
 	smsg.Content = CreatePrompt(smsg.Content, model, isKG)
+
+	// inject anything the user asked Vector to remember ("remember that...")
+	if facts := assistant.MemoryFacts(); facts != "" {
+		smsg.Content += "\nHere are things the user has asked you to remember:\n" + facts
+	}
 
 	nChat = append(nChat, smsg)
 	if vars.Config().Knowledge.SaveChat {

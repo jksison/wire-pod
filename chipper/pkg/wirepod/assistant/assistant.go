@@ -1,0 +1,51 @@
+// Package assistant handles extra voice commands beyond reminders:
+// fun phrases, robot status, go-to-charger, persistent memory for the LLM,
+// a good-morning routine, and camera-based vision via the configured LLM.
+package assistant
+
+import (
+	"strings"
+
+	"github.com/kercre123/wire-pod/chipper/pkg/logger"
+)
+
+// Speak is assigned by the ttr package (to KGSim) to avoid an import cycle.
+var Speak func(esn, text string) error
+
+// WeatherFn is assigned by the ttr package to summarize weather for a location.
+// Returns ("", "") on failure.
+var WeatherFn func(location string) (string, string)
+
+func speak(esn, text string) {
+	logger.Println("Assistant: speaking to " + esn + ": " + text)
+	if Speak != nil {
+		if err := Speak(esn, text); err != nil {
+			logger.Println("Assistant: speak error: " + err.Error())
+		}
+	}
+}
+
+// HandleText routes assistant phrases. Returns true if handled.
+func HandleText(esn, text string) bool {
+	t := strings.ToLower(strings.TrimSpace(text))
+	t = strings.TrimRight(t, ".!?")
+	if t == "" {
+		return false
+	}
+
+	switch {
+	case handleFun(t, esn):
+		return true
+	case handleRobotStatus(t, esn):
+		return true
+	case handleMemory(t, esn):
+		return true
+	case t == "good morning":
+		goodMorning(esn)
+		return true
+	case strings.Contains(t, "what do you see"):
+		whatDoYouSee(esn)
+		return true
+	}
+	return false
+}

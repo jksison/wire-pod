@@ -208,6 +208,12 @@ func listText(esn string) string {
 	return "You have " + strings.Join(parts, ", and ") + "."
 }
 
+// SummaryFor returns a speakable summary of an ESN's pending reminders.
+// Used by the assistant package's good-morning routine.
+func SummaryFor(esn string) string {
+	return listText(esn)
+}
+
 var ackPhrases = []string{"thank you", "thanks", "got it", "stop reminding", "cancel my reminders", "cancel"}
 
 // HandleText checks whether the transcribed text is a reminder-related

@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/kercre123/wire-pod/chipper/pkg/logger"
+	"github.com/kercre123/wire-pod/chipper/pkg/wirepod/assistant"
 	"github.com/kercre123/wire-pod/chipper/pkg/wirepod/reminders"
 )
 
@@ -18,6 +19,11 @@ func LoadPlugins() {
 	// wire up alarms/reminders: speak via KGSim and start the scheduler once per boot
 	reminders.Speak = KGSim
 	reminders.Start()
+
+	// wire up the assistant package (fun phrases, robot status, memory,
+	// good-morning routine, camera vision)
+	assistant.Speak = KGSim
+	assistant.WeatherFn = summarizeWeather
 
 	logger.Println("Loading plugins")
 	entries, err := os.ReadDir("./plugins")

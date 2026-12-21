@@ -564,3 +564,30 @@ func weatherParser(speechText string, botLocation string, botUnits string) (stri
 	condition, is_forecast, local_datetime, speakable_location_string, temperature, temperature_unit := getWeather(apiLocation, botUnits, hoursFromNow)
 	return condition, is_forecast, local_datetime, speakable_location_string, temperature, temperature_unit
 }
+
+// summarizeWeather adapts the weather pipeline for the assistant package's
+// good-morning routine (assigned to assistant.WeatherFn in LoadPlugins).
+// Returns a short spoken summary and a trailing detail, or "","" on failure.
+func summarizeWeather(location string) (wx, detail string) {
+	defer func() {
+		// getWeather panics on HTTP errors; never let that kill the routine
+		if r := recover(); r != nil {
+			logger.Println("Assistant: weather summary failed:", r)
+			wx, detail = "", ""
+		}
+	}()
+	if !vars.Config().Weather.Enable {
+		return "", ""
+	}
+	condition, _, localDatetime, speakableLocation, temperature, _ := weatherParser("what's the weather", location, "")
+	if localDatetime == "test" || condition == "" || temperature == "" {
+		return "", ""
+	}
+	wx = fmt.Sprintf("It's %s and %s degrees", condition, temperature)
+	if speakableLocation != "" && !strings.EqualFold(speakableLocation, location) {
+		detail = "outside in " + speakableLocation
+	} else {
+		detail = "outside"
+	}
+	return wx, detail
+}

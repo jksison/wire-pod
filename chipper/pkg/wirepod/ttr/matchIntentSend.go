@@ -14,6 +14,7 @@ import (
 	"github.com/kercre123/wire-pod/chipper/pkg/scripting"
 	"github.com/kercre123/wire-pod/chipper/pkg/vars"
 	"github.com/kercre123/wire-pod/chipper/pkg/vtt"
+	"github.com/kercre123/wire-pod/chipper/pkg/wirepod/assistant"
 	"github.com/kercre123/wire-pod/chipper/pkg/wirepod/reminders"
 )
 
@@ -266,6 +267,10 @@ func ProcessTextAll(req interface{}, voiceText string, intents []vars.JsonIntent
 	voiceText = strings.ToLower(voiceText)
 	if reminders.HandleText(botSerial, voiceText) {
 		logger.Println("Bot " + botSerial + " handled as reminder command.")
+		return true
+	}
+	if assistant.HandleText(botSerial, voiceText) {
+		logger.Println("Bot " + botSerial + " handled as assistant command.")
 		return true
 	}
 	pluginMatched := pluginFunctionHandler(req, voiceText, botSerial)
