@@ -26,3 +26,6 @@ chipper/pico.key
 chipper/useepod
 chipper/source.sh
 .env
+
+# root-owned leftover; unused by the image (see 2026-12 build failure)
+certs
