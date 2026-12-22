@@ -197,7 +197,7 @@ function getSTT() {
         if [[ ! -d ./whisper.cpp ]]; then
             mkdir whisper.cpp
             cd whisper.cpp
-            git clone https://github.com/ggerganov/whisper.cpp.git .
+            git clone https://github.com/ggml-org/whisper.cpp.git .
             git checkout 7fd6fa809749078aa00edf945e959c898f2bd1af
         else
             cd whisper.cpp
@@ -207,13 +207,11 @@ function getSTT() {
             echo
             echo "Which Whisper model would you like to use?"
             echo "Options: $availableModels"
-            echo '(tiny is recommended)'
+            echo '(small is recommended)'
             echo
-            read -p "Enter preferred model: " whispermodel
+            read -p "Enter preferred model [small]: " whispermodel
             if [[ ! -n ${whispermodel} ]]; then
-                echo
-                echo "You must enter a key."
-                whichWhisperModel
+                whispermodel="small"
             fi
             if [[ ! ${availableModels} == *"${whispermodel}"* ]]; then
                 echo
@@ -224,9 +222,14 @@ function getSTT() {
         whichWhisperModel
         ./models/download-ggml-model.sh $whispermodel
         rm -rf build_go
-	cmake -B build_go \
-	-DCMAKE_POSITION_INDEPENDENT_CODE=ON
-	cmake --build build_go --config Release
+        # Static, no-OpenMP build mirroring the Docker image recipe so a fresh
+        # checkout needs no runtime LD_LIBRARY_PATH juggling.
+        GGML_ARCH_FLAGS=""
+        if [[ "${ARCH}" == "aarch64" ]]; then
+            GGML_ARCH_FLAGS="-DGGML_NATIVE=OFF -DGGML_CPU_ARM_ARCH=armv8.2-a+dotprod+i8mm"
+        fi
+        cmake -B build_go -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_OPENMP=OFF -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_EXAMPLES=OFF ${GGML_ARCH_FLAGS}
+        cmake --build build_go --config Release -j"$(nproc)"
         cd ${origDir}
         echo "export WHISPER_MODEL=$whispermodel" >> ./chipper/source.sh
     else
@@ -550,11 +553,9 @@ function setupSystemd() {
         elif [[ ${STT_SERVICE} == "whisper.cpp" ]]; then
         echo "wire-pod.service created, building chipper with Whisper.CPP STT service..."
         export CGO_ENABLED=1
-        export C_INCLUDE_PATH="../whisper.cpp"
-        export LIBRARY_PATH="../whisper.cpp"
-        export LD_LIBRARY_PATH="$LD_LIBRARY_PATH:$(pwd)/../whisper.cpp"
-        export CGO_LDFLAGS="-L$(pwd)/../whisper.cpp"
-        export CGO_CFLAGS="-I$(pwd)/../whisper.cpp"
+        export C_INCLUDE_PATH="../whisper.cpp:../whisper.cpp/include:../whisper.cpp/ggml/include"
+        export CGO_CFLAGS="-I../whisper.cpp -I../whisper.cpp/include -I../whisper.cpp/ggml/include"
+        export CGO_LDFLAGS="-L$(pwd)/../whisper.cpp/build_go -L$(pwd)/../whisper.cpp/build_go/src -L$(pwd)/../whisper.cpp/build_go/ggml/src"
         "${GO}" build -tags $GOTAGS -ldflags="${GOLDFLAGS}" cmd/experimental/whisper.cpp/main.go
     else
         echo "wire-pod.service created, building chipper with Coqui STT service..."
