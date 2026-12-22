@@ -1,0 +1,133 @@
+package processreqs
+
+import (
+	"errors"
+	"io"
+	"testing"
+
+	pb "github.com/digital-dream-labs/api/go/chipperpb"
+	"github.com/kercre123/wire-pod/chipper/pkg/vtt"
+	sr "github.com/kercre123/wire-pod/chipper/pkg/wirepod/speechrequest"
+	"google.golang.org/grpc"
+)
+
+// mockIGStream records what the failure paths send back to the robot and
+// returns EOF on Recv so a hung stream can never stall a test.
+type mockIGStream struct {
+	grpc.ServerStream
+	sent []*pb.IntentGraphResponse
+}
+
+func (m *mockIGStream) Send(r *pb.IntentGraphResponse) error {
+	m.sent = append(m.sent, r)
+	return nil
+}
+
+func (m *mockIGStream) Recv() (*pb.StreamingIntentGraphRequest, error) {
+	return nil, io.EOF
+}
+
+type mockKGStream struct {
+	grpc.ServerStream
+	sent []*pb.KnowledgeGraphResponse
+}
+
+func (m *mockKGStream) Send(r *pb.KnowledgeGraphResponse) error {
+	m.sent = append(m.sent, r)
+	return nil
+}
+
+func (m *mockKGStream) Recv() (*pb.StreamingKnowledgeGraphRequest, error) {
+	return nil, io.EOF
+}
+
+// withTestDeps swaps in a stub STT handler and captures feedback speech.
+// Restores package state on cleanup.
+func withTestDeps(t *testing.T, stt func() (string, error)) *[]string {
+	t.Helper()
+	prevSTT, prevSpeak := sttHandler, speakFn
+	var spoken []string
+	sttHandler = func(sr.SpeechRequest) (string, error) { return stt() }
+	speakFn = func(_, text string) error {
+		spoken = append(spoken, text)
+		return nil
+	}
+	t.Cleanup(func() {
+		sttHandler, speakFn = prevSTT, prevSpeak
+	})
+	return &spoken
+}
+
+func TestProcessIntentGraphSttErrorSpeaksFeedback(t *testing.T) {
+	spoken := withTestDeps(t, func() (string, error) { return "", errors.New("mic stream exploded") })
+	stream := &mockIGStream{}
+	req := &vtt.IntentGraphRequest{
+		Device:   "TESTBOT",
+		Session:  "testsession",
+		Stream:   stream,
+		FirstReq: &pb.StreamingIntentGraphRequest{},
+	}
+
+	_, err := (&Server{}).ProcessIntentGraph(req)
+	if err != nil {
+		t.Fatalf("ProcessIntentGraph returned error: %v", err)
+	}
+	if len(*spoken) != 1 || (*spoken)[0] != "Sorry, I didn't catch that." {
+		t.Errorf("expected one 'didn't catch' feedback, got %v", *spoken)
+	}
+	if len(stream.sent) == 0 || stream.sent[0].IntentResult == nil || stream.sent[0].IntentResult.Action != "intent_system_noaudio" {
+		t.Errorf("expected intent_system_noaudio response to robot, got %+v", stream.sent)
+	}
+}
+
+func TestProcessIntentGraphEmptyTranscriptSpeaksFeedback(t *testing.T) {
+	spoken := withTestDeps(t, func() (string, error) { return "   ", nil })
+	stream := &mockIGStream{}
+	req := &vtt.IntentGraphRequest{
+		Device:   "TESTBOT",
+		Session:  "testsession",
+		Stream:   stream,
+		FirstReq: &pb.StreamingIntentGraphRequest{},
+	}
+
+	_, err := (&Server{}).ProcessIntentGraph(req)
+	if err != nil {
+		t.Fatalf("ProcessIntentGraph returned error: %v", err)
+	}
+	if len(*spoken) != 1 || (*spoken)[0] != "Sorry, I didn't catch that." {
+		t.Errorf("expected one 'didn't catch' feedback, got %v", *spoken)
+	}
+}
+
+func TestStreamingKGSpeaksFeedbackOnSttFailure(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		stt  func() (string, error)
+	}{
+		{"stt error", func() (string, error) { return "", errors.New("no audio") }},
+		{"empty transcript", func() (string, error) { return "", nil }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			spoken := withTestDeps(t, tc.stt)
+			stream := &mockKGStream{}
+			req := &vtt.KnowledgeGraphRequest{
+				Device:   "TESTBOT",
+				Session:  "testsession",
+				Stream:   stream,
+				FirstReq: &pb.StreamingKnowledgeGraphRequest{},
+			}
+			speechReq := sr.ReqToSpeechRequest(req)
+
+			msg := streamingKG(req, speechReq)
+			if msg != "There was an error." {
+				t.Errorf("expected error message returned, got %q", msg)
+			}
+			if len(*spoken) != 1 || (*spoken)[0] != "Sorry, I didn't catch that." {
+				t.Errorf("expected one 'didn't catch' feedback, got %v", *spoken)
+			}
+			if len(stream.sent) != 0 {
+				t.Errorf("expected nothing sent to robot on capture failure, got %+v", stream.sent)
+			}
+		})
+	}
+}

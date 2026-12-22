@@ -73,6 +73,13 @@ func streamingKG(req *vtt.KnowledgeGraphRequest, speechReq sr.SpeechRequest) str
 	// have him start "thinking" right after the text is transcribed
 	transcribedText, err := sttHandler(speechReq)
 	if err != nil {
+		logger.Println("(KG) voice processing error: " + err.Error())
+		speakFeedback(speechReq.Device, "Sorry, I didn't catch that.")
+		return "There was an error."
+	}
+	if strings.TrimSpace(transcribedText) == "" {
+		logger.Println("(KG) no audio captured; nothing to transcribe")
+		speakFeedback(speechReq.Device, "Sorry, I didn't catch that.")
 		return "There was an error."
 	}
 	kg := pb.KnowledgeGraphResponse{

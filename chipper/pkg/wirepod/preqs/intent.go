@@ -13,9 +13,14 @@ import (
 	ttr "github.com/kercre123/wire-pod/chipper/pkg/wirepod/ttr"
 )
 
-// speakFeedback gives Vector an audible reaction so failures aren't silent
+// speakFeedback gives Vector an audible reaction so failures aren't silent.
+// speakFn is indirected so tests can capture feedback without a robot connection.
+var speakFn = func(esn, text string) error {
+	return ttr.KGSim(esn, text)
+}
+
 func speakFeedback(esn, text string) {
-	if err := ttr.KGSim(esn, text); err != nil {
+	if err := speakFn(esn, text); err != nil {
 		logger.Println("Failed to speak feedback: " + err.Error())
 	}
 }

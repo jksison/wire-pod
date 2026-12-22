@@ -19,10 +19,12 @@ func (s *Server) ProcessIntentGraph(req *vtt.IntentGraphRequest) (*vtt.IntentGra
 		transcribedText, err = sttHandler(speechReq)
 		if err != nil {
 			ttr.IntentPass(req, "intent_system_noaudio", "voice processing error: "+err.Error(), map[string]string{"error": err.Error()}, true)
+			speakFeedback(req.Device, "Sorry, I didn't catch that.")
 			return nil, nil
 		}
 		if strings.TrimSpace(transcribedText) == "" {
 			ttr.IntentPass(req, "intent_system_noaudio", "", map[string]string{}, false)
+			speakFeedback(req.Device, "Sorry, I didn't catch that.")
 			return nil, nil
 		}
 		successMatched = ttr.ProcessTextAll(req, transcribedText, vars.IntentList, speechReq.IsOpus)
@@ -89,6 +91,7 @@ func (s *Server) ProcessIntentGraph(req *vtt.IntentGraphRequest) (*vtt.IntentGra
 		}
 		logger.Println("No intent was matched.")
 		ttr.IntentPass(req, "intent_system_unmatched", transcribedText, map[string]string{"": ""}, false)
+		speakFeedback(req.Device, "Sorry, I didn't understand. You said: "+transcribedText)
 		return nil, nil
 	}
 	logger.Println("Bot " + speechReq.Device + " request served.")
