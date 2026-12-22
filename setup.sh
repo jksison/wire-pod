@@ -225,11 +225,13 @@ function getSTT() {
         # Static, no-OpenMP build mirroring the Docker image recipe so a fresh
         # checkout needs no runtime LD_LIBRARY_PATH juggling.
         GGML_ARCH_FLAGS=""
-        if [[ "${ARCH}" == "aarch64" ]]; then
+        if [[ "${ARCH}" == "aarch64" && ${TARGET} != "darwin" ]]; then
+            # container/VM -mcpu=native probing workaround (see dockerfile); native macOS builds keep defaults
             GGML_ARCH_FLAGS="-DGGML_NATIVE=OFF -DGGML_CPU_ARM_ARCH=armv8.2-a+dotprod+i8mm"
         fi
+        WHISPER_JOBS="$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)"
         cmake -B build_go -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_OPENMP=OFF -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_EXAMPLES=OFF ${GGML_ARCH_FLAGS}
-        cmake --build build_go --config Release -j"$(nproc)"
+        cmake --build build_go --config Release -j"${WHISPER_JOBS}"
         cd ${origDir}
         echo "export WHISPER_MODEL=$whispermodel" >> ./chipper/source.sh
     else
