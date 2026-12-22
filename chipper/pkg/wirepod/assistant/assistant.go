@@ -40,6 +40,8 @@ func HandleText(esn, text string) bool {
 		return true
 	case handleVolume(t, esn):
 		return true
+	case handleChitchat(t, esn):
+		return true
 	case handleFun(t, esn):
 		return true
 	case handleRobotStatus(t, esn):

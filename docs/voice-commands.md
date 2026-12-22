@@ -168,6 +168,18 @@ gets truncated, that number tells you whether Vector stopped sending audio
 - This is separate from the web UI's `/api-sdk/volume` slider, which writes
   the persisted `master_volume` setting instead.
 
+## 💬 Small talk
+
+| Say | What happens |
+| --- | --- |
+| "How are you" / "How's it going" / "What's up" / "How do you do" | Vector answers with our own TTS |
+
+- Needed because on firmware 2.0.1.6076ep the native DDL greeting intents
+  produce **no audible response** — there's no DDL cloud to deliver the
+  canned reply, so wire-pod speaks instead (matched before native intents).
+- Longer questions containing these phrases ("how are you feeling about…")
+  still fall through to the LLM.
+
 ## 🎲 Fun
 
 | Say | What happens |
