@@ -152,6 +152,22 @@ The end-of-speech log line reports `captured Xms of audio` — if a command
 gets truncated, that number tells you whether Vector stopped sending audio
 (firmware's ~6 s wall) or transcription lagged behind.
 
+## 🔉 Volume
+
+| Say | What happens |
+| --- | --- |
+| "Louder" / "Volume up" / "Turn it up" / "Speak up" | One level up (of 5) |
+| "Quieter" / "Volume down" / "Turn it down" / "Softer" | One level down |
+| "Maximum volume" / "Max volume" | Straight to full |
+
+- The confirmation is spoken *at the new volume*, so you hear the change.
+- Levels: low, medium-low, medium, medium-high, high (`SetMasterVolume` RPC).
+  The external interface has no volume getter, so the pod tracks its own
+  notion of the level (starts at medium, resets on pod restart; Vector's
+  physical button changes the real level behind our back).
+- This is separate from the web UI's `/api-sdk/volume` slider, which writes
+  the persisted `master_volume` setting instead.
+
 ## 🎲 Fun
 
 | Say | What happens |
