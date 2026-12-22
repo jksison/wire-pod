@@ -35,10 +35,10 @@ func (s *Server) StreamingIntent(stream pb.ChipperGrpc_StreamingIntentServer) er
 	); err != nil {
 		logger.Println("Intent error")
 		logger.Println(err)
-		logger.Println("voice session closed after ", time.Since(recvTime).Round(time.Millisecond))
+		logger.Println("voice session closed after", time.Since(recvTime).Round(time.Millisecond))
 		return err
 	}
 
-	logger.Println("voice session closed after ", time.Since(recvTime).Round(time.Millisecond))
+	logger.Println("voice session closed after", time.Since(recvTime).Round(time.Millisecond))
 	return nil
 }

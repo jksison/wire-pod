@@ -35,10 +35,10 @@ func (s *Server) StreamingIntentGraph(stream pb.ChipperGrpc_StreamingIntentGraph
 	); err != nil {
 		logger.Println("Intent graph processing error")
 		logger.Println(err)
-		logger.Println("intent-graph session closed after ", time.Since(recvTime).Round(time.Millisecond))
+		logger.Println("intent-graph session closed after", time.Since(recvTime).Round(time.Millisecond))
 		return err
 	}
 
-	logger.Println("intent-graph session closed after ", time.Since(recvTime).Round(time.Millisecond))
+	logger.Println("intent-graph session closed after", time.Since(recvTime).Round(time.Millisecond))
 	return nil
 }

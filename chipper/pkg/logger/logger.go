@@ -50,7 +50,9 @@ func appendCapped(list []string, line string, max int) []string {
 func Println(a ...any) {
 	LogTray(a...)
 	if debugLogging {
-		fmt.Println(a...)
+		// Timestamp stdout lines too: session/voice diagnostics pasted from
+		// the console are often timing-sensitive and need to be interpretable.
+		fmt.Println(append([]any{time.Now().Format("15:04:05.000") + ": "}, a...))
 	}
 }
 
