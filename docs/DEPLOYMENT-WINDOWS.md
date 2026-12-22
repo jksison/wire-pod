@@ -6,8 +6,13 @@ Status: working document. Written 2026-12-20 from a live dev setup on macOS.
 
 Development happens on a MacBook (Apple Silicon, macOS):
 
-- wire-pod runs **natively** via `chipper/start.sh` under `sudo` (`go run`, so every
-  restart recompiles)
+- wire-pod runs **natively** via `chipper/start.sh` (no sudo needed — macOS allows
+  non-root processes to bind ports 80/443; `go run`, so every restart recompiles.
+  Env lives in the gitignored `chipper/source.sh`: `STT_SERVICE=whisper.cpp`,
+  `WHISPER_MODEL=small`, `STT_LANGUAGE=en-US`, `STT_PAUSE_TOLERANCE_MS=900`)
+- **Docker's VM breaks mDNS discovery** — Vector must reach the pod via LAN IP,
+  and Docker Desktop's virtualized networking has proven unreliable for the
+  robot's registration. Native runs are the reliable dev path.
 - STT: **whisper.cpp small** (Metal GPU acceleration), configured in `chipper/source.sh`:
   `STT_SERVICE=whisper.cpp`, `WHISPER_MODEL=small`, `STT_LANGUAGE=en-US`
 - LLM: remote Qwen model over Tailscale —
@@ -40,11 +45,24 @@ All work is pushed to `git@github.com:jksison/wire-pod.git`.
 ```powershell
 git clone https://github.com/jksison/wire-pod
 cd wire-pod
-git checkout docker-whisper
+# main now carries everything the docker-whisper branch had, plus later fixes
 # EDIT compose.yaml first: set TZ to your timezone!
 docker compose build     # must build locally; do NOT let it pull ghcr.io upstream image
 docker compose up -d
 ```
+
+> **Can you just run `start.sh` on Windows?** No. It's a bash script for
+> macOS/Linux, and the native build targets those platforms — there is no
+> supported Windows-native path. On Windows use one of:
+> 1. **Docker Desktop (recommended)** — the steps below; everything is
+>    containerized, no toolchain needed.
+> 2. **WSL2 + native build** — possible but rough: mDNS discovery across the
+>    WSL2/host boundary needs `network_mode: host`-style setup or mirroring,
+>    and Metal GPU acceleration doesn't exist (CPU whisper only, same as
+>    Docker).
+>
+> Either way the container/WSL2 must be able to answer the robot's mDNS query
+> on port 8084, which is the fiddly part.
 
 First start downloads the whisper model (~462 MB for `small`) into the Docker volume —
 one time.
@@ -78,8 +96,8 @@ robot cannot reach 8084.
 |---|---|---|
 | whisper.cpp acceleration | Metal GPU | **CPU only** — if transcription feels slow, set `WHISPER_MODEL: base` in compose.yaml |
 | Fallback STT | vosk available | vosk available (`STT_SERVICE: vosk`, no rebuild needed) |
-| wire-pod lifecycle | manual `sudo ./start.sh` | Docker `restart: unless-stopped` (automatic) |
-| Config editing | sudo-edit files / web UI | web UI only (files live in volume) |
+| wire-pod lifecycle | manual `./start.sh` | Docker `restart: unless-stopped` (automatic) |
+| Config editing | edit `source.sh` / web UI | web UI only (files live in volume) |
 | Timezone | system clock | **`TZ` env var in compose.yaml — set it or alarms fire at wrong times** |
 | macOS power tweaks (§4) | pmset | Windows equivalents (§4) |
 

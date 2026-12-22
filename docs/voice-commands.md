@@ -111,6 +111,21 @@ Stored in `assistantMemory.json` next to `reminders.json`.
 - Web UI equivalent: **Speech Speed** section on the control page, or
   `POST /api-sdk/set_speech_rate?rate=<0.5..2>` / `GET /api-sdk/get_speech_rate`.
 
+## 🔊 Audio playback & looping
+
+Play Audio lives in the web UI (search bar → a track → Play), not by voice,
+but these pieces are part of the same system:
+
+| Where | Control | What it does |
+| --- | --- | --- |
+| web UI | **Loop** checkbox | When the track ends, Wire-pod restarts playback immediately from its cached copy — the gap is milliseconds, unlike asking Vector to re-stream. Persists across pod restarts. |
+| web UI | **Stop** button (or say "stop playing") | Cancels the loop and any active stream. |
+| voice | "Stop" / "Stop playing" / "Interrupt" | Same cancel, by voice — see next section. |
+
+A new Play command always replaces whatever was playing (loops included).
+Playback runs in the background: Vector keeps listening mid-track, so you
+can set up music and then give commands while it plays.
+
 ## 🔇 Interrupting Audio
 
 | Say | What happens |
@@ -124,6 +139,18 @@ Stored in `assistantMemory.json` next to `reminders.json`.
 - Limitation: native text-to-speech (chat replies via SayText) can't be
   interrupted this way — Vector's external interface exposes no stop-TTS RPC.
   Tapping his head still interrupts an in-progress LLM response.
+
+## 📏 Long commands
+
+Long commands survive breath pauses: end-of-speech detection waits for a
+configurable quiet period (default 500 ms, our run configs use **900 ms**)
+before finalizing what you said. Set `STT_PAUSE_TOLERANCE_MS` (env) or
+`STT.pause_tolerance_ms` in apiConfig. The firmware closes the mic stream
+after ~6 s regardless, which is what keeps the higher tolerance safe.
+
+The end-of-speech log line reports `captured Xms of audio` — if a command
+gets truncated, that number tells you whether Vector stopped sending audio
+(firmware's ~6 s wall) or transcription lagged behind.
 
 ## 🎲 Fun
 
