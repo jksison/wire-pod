@@ -3,6 +3,7 @@ package botconn
 import (
 	"context"
 	"fmt"
+	"os"
 	"strings"
 	"sync"
 
@@ -53,9 +54,18 @@ func Lookup(esn string) (Info, error) {
 			if guid == "" {
 				guid = botInfo.GlobalGUID
 			}
+			// Under Docker Desktop (NAT mode) the robot's inbound connections are
+			// masqueraded as the bridge gateway (e.g. 172.18.0.1), and chipper
+			// records that as the robot's address - then dials ITSELF for
+			// SayText/BatteryState ("unknown service ExternalInterface"). An
+			// explicit WIREPOD_ROBOT_IP override wins over the recorded address.
+			target := robot.IPAddress
+			if override := strings.TrimSpace(os.Getenv("WIREPOD_ROBOT_IP")); override != "" {
+				target = override
+			}
 			return Info{
 				ESN:    robot.Esn,
-				Target: robot.IPAddress + ":443",
+				Target: target + ":443",
 				GUID:   guid,
 			}, nil
 		}

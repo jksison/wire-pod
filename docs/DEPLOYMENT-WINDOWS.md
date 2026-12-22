@@ -29,6 +29,7 @@ Development happens on a MacBook (Apple Silicon, macOS):
 | `open-meteo-weather` | whisper.cpp macOS build fixes, graceful EOF handling (firmware cuts mic at ~6 s), VAD pause tolerance 0.5 s, Open-Meteo weather provider + UI |
 | `alarms-reminders` | alarms/reminders feature, number-word time parsing ("two minutes"), audible failure feedback, thinking animation during LLM wait |
 | `docker-whisper` | Docker image builds BOTH vosk and whisper.cpp engines; runtime engine selection via `STT_SERVICE`; model auto-download; `TZ` support. **Stacked on the two branches above — deploy from this one.** |
+| `main` (Windows deployment fixes, see §2.5) | `WIREPOD_ROBOT_IP` override in `botconn.Lookup` (Docker NAT masks the robot's source IP → pod dialed itself → Vector mute); mutex serializing whisper.cpp transcription (concurrent sessions crashed the container with `GGML_ASSERT ... tensor read out of bounds`); symlink-safe atomic config writes; LAN mDNS publisher for NAT mode |
 
 All work is pushed to `git@github.com:jksison/wire-pod.git`.
 
@@ -163,6 +164,25 @@ file: the first wizard save silently moved config back into the container layer,
 and `docker compose down` lost it ("Wire-pod is not setup" after every rebuild).
 Fixed in `chipper/pkg/vars/files.go`: resolve symlinks with `filepath.EvalSymlinks`
 before the atomic swap.
+
+### Pitfall 4 — Docker NAT masks the robot's address (pod dials itself)
+
+The robot always connects *outbound* to the pod, so session audio flows fine —
+but for pod→robot RPCs (`SayText`, `BatteryState`) chipper dials the robot at
+the address it recorded from that inbound connection's source IP. Docker
+Desktop's NAT masquerades the source as the bridge gateway (`172.18.0.1`), so
+chipper records the gateway, and its "robot" calls hairpin back into
+**chipper's own gRPC server** →
+`rpc error: code = Unimplemented desc = unknown service Anki.Vector.external_interface.ExternalInterface`
+→ Vector never speaks, while logs still say "request served" (the intent path
+swallows the SayText error; only the LLM path surfaces it). The mDNS
+self-heal (`jdocspinger` → `SetBotIP`) can't help: inbound multicast never
+reaches a NAT'd container either.
+
+Fix: `WIREPOD_ROBOT_IP` in compose.yaml (read by `botconn.Lookup`) — set it to
+Vector's LAN IP and give him a **DHCP reservation** so it never drifts.
+Cheat-sheet: sessions open + transcription works + no speech +
+`unknown service …ExternalInterface` in the log = this pitfall.
 
 ### Firewall (one-time, elevated PowerShell)
 

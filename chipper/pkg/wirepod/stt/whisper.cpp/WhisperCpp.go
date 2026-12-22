@@ -11,6 +11,8 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync"
+	"time"
 
 	whisper "github.com/kercre123/whisper.cpp/bindings/go"
 	"github.com/kercre123/wire-pod/chipper/pkg/logger"
@@ -23,6 +25,14 @@ var Name string = "whisper.cpp"
 
 var context *whisper.Context
 var params whisper.Params
+
+// The whisper.cpp C context is not thread-safe: two concurrent Whisper_full
+// calls on the shared state corrupt ggml tensors and abort the whole process
+// (GGML_ASSERT "tensor read out of bounds" -> SIGABRT). Sessions overlap when
+// a new query arrives while a previous transcription is still running (seconds
+// to tens of seconds on CPU), so serialize every transcription. Callers simply
+// wait; their captured audio is already buffered in the request.
+var fullMu sync.Mutex
 
 func padPCM(data []byte) []byte {
 	const sampleRate = 16000
@@ -126,6 +136,12 @@ func STT(req sr.SpeechRequest) (string, error) {
 }
 
 func process(data []float32) (string, error) {
+	queueStart := time.Now()
+	fullMu.Lock()
+	if waited := time.Since(queueStart); waited > time.Second {
+		logger.Println("(whisper.cpp) transcription waited " + waited.String() + " for a previous request to finish")
+	}
+	defer fullMu.Unlock()
 	var transcribedText string
 	context.Whisper_full(params, data, nil, func(_ int) {
 		transcribedText = strings.TrimSpace(context.Whisper_full_get_segment_text(0))

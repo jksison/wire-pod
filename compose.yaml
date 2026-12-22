@@ -29,6 +29,13 @@ services:
       # Continuous-conversation experiment — DEAD END on ep firmware, it
       # suppresses replies. Leave unset.
       KEEP_SESSION_OPEN: ${KEEP_SESSION_OPEN:-}
+      # Vector's LAN address for pod->robot RPCs (SayText etc.). Docker Desktop's
+      # NAT masks the robot's source address, so chipper's recorded "robot IP"
+      # becomes the NAT gateway and calls to it hit chipper itself ("unknown
+      # service ExternalInterface" -> Vector never speaks). Set this to Vector's
+      # real LAN IP - give him a DHCP reservation so it never drifts.
+      # Empty = use whatever chipper recorded. See docs/DEPLOYMENT-WINDOWS.md §2.5.
+      WIREPOD_ROBOT_IP: ${WIREPOD_ROBOT_IP:-10.0.0.55}
       # timezone matters for alarms/reminders — change to yours, or set TZ in a .env file
       TZ: ${TZ:-America/New_York}
     ports:
