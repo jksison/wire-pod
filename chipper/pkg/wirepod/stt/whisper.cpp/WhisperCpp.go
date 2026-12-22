@@ -9,12 +9,14 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 
 	whisper "github.com/kercre123/whisper.cpp/bindings/go"
 	"github.com/kercre123/wire-pod/chipper/pkg/logger"
 	"github.com/kercre123/wire-pod/chipper/pkg/vars"
 	sr "github.com/kercre123/wire-pod/chipper/pkg/wirepod/speechrequest"
+	"github.com/kercre123/wire-pod/chipper/pkg/wirepod/stt/sttvocab"
 )
 
 var Name string = "whisper.cpp"
@@ -65,7 +67,19 @@ func Init() error {
 	logger.Println("Opening Whisper model (" + modelPath + ")")
 	//logger.Println(whisper.Whisper_print_system_info())
 	context = whisper.Whisper_init(modelPath)
-	params = context.Whisper_full_default_params(whisper.SamplingStrategy(whisper.SAMPLING_GREEDY))
+	// Beam search (WHISPER_BEAM_SIZE>1) trades latency for accuracy; greedy
+	// stays the default. Either way, seed the decoder with wire-pod's domain
+	// vocabulary so custom-feature words survive transcription.
+	strategy := whisper.SAMPLING_GREEDY
+	if beamSize, err := strconv.Atoi(strings.TrimSpace(os.Getenv("WHISPER_BEAM_SIZE"))); err == nil && beamSize > 1 {
+		strategy = whisper.SAMPLING_BEAM_SEARCH
+		params = context.Whisper_full_default_params(whisper.SamplingStrategy(strategy))
+		params.SetBeamSize(beamSize)
+		logger.Println("Whisper beam search enabled, beam size " + strconv.Itoa(beamSize))
+	} else {
+		params = context.Whisper_full_default_params(whisper.SamplingStrategy(strategy))
+	}
+	params.SetInitialPrompt(sttvocab.BiasPrompt(sttvocab.ParseExtraVocab(os.Getenv("STT_VOCAB"))))
 	params.SetTranslate(false)
 	params.SetPrintSpecial(false)
 	params.SetPrintProgress(false)
