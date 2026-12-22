@@ -8,6 +8,15 @@ import (
 )
 
 func WriteFileAtomic(path string, data []byte, perm os.FileMode) error {
+	// docker/entrypoint.sh symlinks config files (apiConfig.json, botConfig.json,
+	// customIntents.json, pico.key) into the persistent data volume. rename(2)
+	// replaces a symlink with a regular file instead of writing through it, which
+	// would silently move the config back into the container's writable layer and
+	// lose it on recreate. Resolve the link first so the atomic swap happens on
+	// the volume's real file.
+	if resolved, err := filepath.EvalSymlinks(path); err == nil {
+		path = resolved
+	}
 	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".tmp*")
 	if err != nil {
 		return err

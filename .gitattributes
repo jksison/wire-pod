@@ -1,1 +1,7 @@
 * text=auto
+
+# Shell scripts execute inside the Linux container: pin them to LF in BOTH the
+# repo and the working tree. A CRLF checkout would break their shebangs
+# ("bad interpreter") during docker builds, and core.autocrlf=true would
+# otherwise rewrite them to CRLF on every checkout/branch switch.
+*.sh text eol=lf

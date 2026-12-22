@@ -70,7 +70,7 @@ docker compose up -d
 First start downloads the whisper model (~462 MB for `small`) into the Docker volume —
 one time.
 
-### Configuration after first boot (web UI at http://localhost)
+### Configuration after first boot (web UI at http://localhost:8080)
 
 The repo contains **no secrets and no config** (gitignored by design). Re-enter once:
 
@@ -108,6 +108,79 @@ robot cannot reach 8084.
 | Config editing | edit `source.sh` / web UI | web UI only (files live in volume) |
 | Timezone | system clock | **`TZ` env var in compose.yaml — set it or alarms fire at wrong times** |
 | macOS power tweaks (§4) | pmset | Windows equivalents (§4) |
+
+## 2.5 Verified working setup (2026-12-22): Docker Desktop NAT + Windows mDNS publisher
+
+Deployed end-to-end on Windows 11 (build 26300), WSL 3.0.5, Docker Desktop 29.10.2:
+Vector connected and authenticated through this stack. `setup.bat` automates all
+of it; this section is the "why", including three pitfalls that each cost hours.
+
+### Architecture
+
+- **Docker Desktop in default NAT mode** runs the container. Published ports
+  (80/443/8080/8084) are served by `com.docker.backend.exe` — a real Windows
+  userland proxy bound to all interfaces. LAN clients (Vector, phones) reach the
+  pod through it; the firewall only needs port allow rules.
+- **`docker/mdns-publish.py`** (setup.bat installs it to
+  `%USERPROFILE%\wirepod-mdns\publish.py`, auto-started at logon via a
+  Startup-folder `.vbs`) re-announces on the LAN exactly what chipper announces
+  inside the VM: `PTR escapepod._app-proto._tcp.local.`, `SRV →
+  escapepod.local.:8084`, `TXT "txtv=0" "lo=1" "la=2"`, `A escapepod.local →
+  <host LAN IP>`. It picks the host's default-route IPv4 at startup (`POD_IP`
+  env var overrides); log: `publish.log` next to the script.
+- Data (config, certs, whisper model) lives in the `wire-pod-data` volume and
+  survives rebuilds — see pitfall 3 for why that needed a code fix.
+
+### Pitfall 1 — mirrored WSL networking silently breaks published ports
+
+Docker Desktop **inherits `%USERPROFILE%\.wslconfig`**. With
+`networkingMode=mirrored` there is no Windows-side port proxy: sockets are only
+reachable via the shared loopback.
+
+| Symptom | Meaning |
+|---|---|
+| `http://localhost:8080` works, but `http://<host-ip>:8080` hangs from a LAN client | mirrored mode active |
+| `netstat -ano` / `Get-NetTCPConnection` shows **no listener** on 80/443/8080/8084 | same |
+| Robot log: `dial tcp <host-ip>:8084: i/o timeout` → "Error logging in" | same |
+
+Fix: comment out `networkingMode=mirrored`, then restart Docker Desktop
+(`wsl --shutdown` + relaunch). Mirrored mode was separately broken for LAN→WSL
+unicast on this Windows build anyway — multicast arrived, unicast never did.
+
+### Pitfall 2 — chipper's mDNS never crosses Docker's NAT
+
+In NAT mode the zeroconf announcements stay inside the VM and Vector cannot find
+`escapepod.local`, so it sits in "Error logging in" even with every port open.
+The publisher script is the bridge. Verify: `publish.log` shows a `published …`
+line, and the robot's diagnostics log shows it dialing the host IP on 8084.
+
+### Pitfall 3 — atomic config writes clobbered the volume symlinks (fixed in fork)
+
+`docker/entrypoint.sh` symlinks `/opt/wire-pod/chipper/{apiConfig,botConfig,customIntents}.json`
+and `pico.key` into `/data/chipper/` for persistence. `vars.WriteFileAtomic`
+wrote via tmp-file + `rename(2)`, which **replaces the symlink** with a regular
+file: the first wizard save silently moved config back into the container layer,
+and `docker compose down` lost it ("Wire-pod is not setup" after every rebuild).
+Fixed in `chipper/pkg/vars/files.go`: resolve symlinks with `filepath.EvalSymlinks`
+before the atomic swap.
+
+### Firewall (one-time, elevated PowerShell)
+
+```powershell
+New-NetFirewallRule -DisplayName "wire-pod TCP" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 80,443,8080,8084
+New-NetFirewallRule -DisplayName "wire-pod mDNS" -Direction Inbound -Action Allow -Protocol UDP -LocalPort 5353
+```
+
+Port-based rules apply to any network profile, so a Public-classified Wi-Fi
+adapter is fine (on GPO-managed machines `Set-NetConnectionProfile` may be
+blocked — not needed with these rules).
+
+### Also observed (not blocking)
+
+- Vector's clock can jump years (factory date) and chrony may settle ~7 h off;
+  alarms follow the robot's clock until NTP re-syncs.
+- The robot's `update-engine` OTA checks fail DNS-wise on this network; harmless
+  for escape-pod operation.
 
 ## 3. Server ↔ Vector reliability checklist
 
@@ -186,6 +259,8 @@ process alive (Docker handles this on Windows).
 
 - [ ] `docker compose ps` — container up, healthcheck passing
 - [ ] Web UI loads; bot status shows Vector connected
+- [ ] `%USERPROFILE%\.wslconfig` does NOT set `networkingMode=mirrored` (Docker Desktop inherits it; published ports become loopback-only)
+- [ ] mDNS publisher running (`pythonw` in task list; `%USERPROFILE%\wirepod-mdns\publish.log` has a `published …` line)
 - [ ] Voice command works ("what time is it")
 - [ ] "Wake me up in 2 minutes" → confirmation → fires (Vector awake) → "thanks" cancels
 - [ ] "What's the weather" / "weather in Chicago tomorrow" → real data

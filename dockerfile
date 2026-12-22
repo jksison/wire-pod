@@ -144,7 +144,11 @@ RUN --mount=type=cache,target=/go/pkg/mod \
         # armv8.2-a+dotprod+i8mm covers Apple Silicon and modern server ARM. \
         GGML_ARCH_FLAGS="-DGGML_NATIVE=OFF -DGGML_CPU_ARM_ARCH=armv8.2-a+dotprod+i8mm"; \
     fi; \
-    cmake -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_OPENMP=OFF -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_EXAMPLES=OFF ${GGML_ARCH_FLAGS}; \
+    # The pinned whisper.cpp only sets POSITION_INDEPENDENT_CODE when building
+    # shared libs; with static libs the .a files are non-PIC and the Go/cgo
+    # external linker (PIE output) fails with R_X86_64_PC32 relocation errors.
+    # Enable PIC globally so the static libs link into either PIE or non-PIE.
+    cmake -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DGGML_OPENMP=OFF -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_EXAMPLES=OFF ${GGML_ARCH_FLAGS}; \
     cmake --build build --config Release -j"$(nproc)"; \
     cd /src/chipper; \
     echo "Building chipper with whisper.cpp STT..."; \
