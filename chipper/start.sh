@@ -69,11 +69,11 @@ if [[ ${STT_SERVICE} == "leopard" ]]; then
     fi
     elif [[ ${STT_SERVICE} == "whisper.cpp" ]]; then
     if [[ -f ./chipper ]]; then
-        export C_INCLUDE_PATH="../whisper.cpp"
+        export C_INCLUDE_PATH="../whisper.cpp:../whisper.cpp/include:../whisper.cpp/ggml/include"
         export LIBRARY_PATH="../whisper.cpp"
-        export LD_LIBRARY_PATH="$LD_LIBRARY_PATH:$(pwd)/../whisper.cpp:$(pwd)/../whisper.cpp/build:$(pwd)/../whisper.cpp/build/src"
-        export CGO_LDFLAGS="-L$(pwd)/../whisper.cpp/build_go/src"
-        export CGO_CFLAGS="-I$(pwd)/../whisper.cpp"
+        export LD_LIBRARY_PATH="$LD_LIBRARY_PATH:$(pwd)/../whisper.cpp:$(pwd)/../whisper.cpp/build_go/src:$(pwd)/../whisper.cpp/build_go/ggml/src"
+        export CGO_LDFLAGS="-L$(pwd)/../whisper.cpp/build_go -L$(pwd)/../whisper.cpp/build_go/src -L$(pwd)/../whisper.cpp/build_go/ggml/src"
+        export CGO_CFLAGS="-I$(pwd)/../whisper.cpp -I$(pwd)/../whisper.cpp/include -I$(pwd)/../whisper.cpp/ggml/include"
         ./chipper
     else
         export C_INCLUDE_PATH="../whisper.cpp"
