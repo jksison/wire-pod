@@ -63,12 +63,12 @@ func IntentPass(req interface{}, intentThing string, speechText string, intentPa
 		logger.LogUI("Parameters sent: " + fmt.Sprint(intentParams))
 	}
 	intent := pb.IntentResponse{
-		IsFinal:      true,
+		IsFinal:      isFinalNow(),
 		IntentResult: &intentResult,
 	}
 	intentGraphSend := pb.IntentGraphResponse{
 		ResponseType: pb.IntentGraphMode_INTENT,
-		IsFinal:      true,
+		IsFinal:      isFinalNow(),
 		IntentResult: &intentResult,
 		CommandType:  pb.RobotMode_VOICE_COMMAND.String(),
 	}
@@ -227,7 +227,7 @@ func pluginFunctionHandler(req interface{}, voiceText string, botSerial string) 
 						ResponseType: pb.IntentGraphMode_KNOWLEDGE_GRAPH,
 						SpokenText:   pluginResponse,
 						QueryText:    voiceText,
-						IsFinal:      true,
+						IsFinal:      isFinalNow(),
 					}
 					igr.Stream.Send(response)
 				} else if pluginResponse != "" {
@@ -338,7 +338,7 @@ func KnowledgeGraphResponseIG(req *vtt.IntentGraphRequest, spokenText string, qu
 
 	intentGraphSend := pb.IntentGraphResponse{
 		ResponseType: pb.IntentGraphMode_KNOWLEDGE_GRAPH,
-		IsFinal:      true,
+		IsFinal:      isFinalNow(),
 		IntentResult: &intentResult,
 		SpokenText:   spokenText,
 		QueryText:    queryText,

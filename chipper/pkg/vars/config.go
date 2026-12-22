@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"strconv"
+	"strings"
 	"sync"
 
 	"github.com/kercre123/wire-pod/chipper/pkg/logger"
@@ -49,6 +50,10 @@ type APIConfig struct {
 		// Higher values survive breath pauses in long commands; the robot's
 		// ~6s streaming cap bounds the latency. Default 500.
 		PauseToleranceMs int `json:"pause_tolerance_ms"`
+		// KeepSessionOpen: continuous-conversation experiment. When true,
+		// responses to voice commands are sent with is_final=false so the
+		// firmware may keep the mic session open. Set via KEEP_SESSION_OPEN.
+		KeepSessionOpen bool `json:"keep_session_open"`
 	} `json:"STT"`
 	Server struct {
 		// false for ip, true for escape pod
@@ -117,6 +122,23 @@ func WriteSTT() {
 			apiCfg.STT.PauseToleranceMs = n
 		}
 	}
+	if set, val := envBoolSetting(os.Getenv("KEEP_SESSION_OPEN")); set {
+		apiCfg.STT.KeepSessionOpen = val
+	}
+}
+
+// envBoolSetting parses an environment value that toggles a setting.
+// The first return is false when the variable is unset or unrecognised,
+// meaning "leave the configured/default value alone".
+func envBoolSetting(v string) (set bool, val bool) {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "":
+		return false, false
+	case "true", "1", "yes", "on":
+		return true, true
+	default:
+		return true, false
+	}
 }
 
 func ReadConfig() {
@@ -152,6 +174,10 @@ func ReadConfig() {
 			if n, err := strconv.Atoi(v); err == nil && n > 0 && apiCfg.STT.PauseToleranceMs != n {
 				apiCfg.STT.PauseToleranceMs = n
 			}
+		}
+		// ...and the keep-session-open experiment toggle
+		if set, val := envBoolSetting(os.Getenv("KEEP_SESSION_OPEN")); set {
+			apiCfg.STT.KeepSessionOpen = val
 		}
 		if !apiCfg.HasReadFromEnv {
 			if apiCfg.Server.Port != os.Getenv("DDL_RPC_PORT") {

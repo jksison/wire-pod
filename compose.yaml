@@ -16,6 +16,9 @@ services:
       # silence window (ms) that ends an utterance; higher survives breath
       # pauses in long commands (default 500)
       STT_PAUSE_TOLERANCE_MS: ${STT_PAUSE_TOLERANCE_MS:-900}
+      # Continuous-conversation experiment (off by default): reply with
+      # is_final=false so the firmware may keep the mic session open.
+      KEEP_SESSION_OPEN: ${KEEP_SESSION_OPEN:-}
       # timezone matters for alarms/reminders — change to yours, or set TZ in a .env file
       TZ: ${TZ:-America/Toronto}
     ports:
