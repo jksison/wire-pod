@@ -13,6 +13,9 @@ services:
       STT_SERVICE: whisper.cpp
       # whisper model: tiny, base, small, medium, large-v3 (downloaded on first run)
       WHISPER_MODEL: small
+      # silence window (ms) that ends an utterance; higher survives breath
+      # pauses in long commands (default 500)
+      STT_PAUSE_TOLERANCE_MS: ${STT_PAUSE_TOLERANCE_MS:-900}
       # timezone matters for alarms/reminders — change to yours, or set TZ in a .env file
       TZ: ${TZ:-America/Toronto}
     ports:

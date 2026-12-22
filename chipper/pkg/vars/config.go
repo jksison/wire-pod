@@ -3,6 +3,7 @@ package vars
 import (
 	"encoding/json"
 	"os"
+	"strconv"
 	"sync"
 
 	"github.com/kercre123/wire-pod/chipper/pkg/logger"
@@ -44,6 +45,10 @@ type APIConfig struct {
 	STT struct {
 		Service  string `json:"provider"`
 		Language string `json:"language"`
+		// PauseToleranceMs: how much silence (ms) ends an utterance.
+		// Higher values survive breath pauses in long commands; the robot's
+		// ~6s streaming cap bounds the latency. Default 500.
+		PauseToleranceMs int `json:"pause_tolerance_ms"`
 	} `json:"STT"`
 	Server struct {
 		// false for ip, true for escape pod
@@ -107,6 +112,11 @@ func WriteSTT() {
 	if os.Getenv("STT_SERVICE") == "vosk" || os.Getenv("STT_SERVICE") == "whisper.cpp" {
 		apiCfg.STT.Language = os.Getenv("STT_LANGUAGE")
 	}
+	if v := os.Getenv("STT_PAUSE_TOLERANCE_MS"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 {
+			apiCfg.STT.PauseToleranceMs = n
+		}
+	}
 }
 
 func ReadConfig() {
@@ -136,6 +146,12 @@ func ReadConfig() {
 		// stt service is the only thing controlled by shell
 		if apiCfg.STT.Service != os.Getenv("STT_SERVICE") {
 			WriteSTT()
+		}
+		// env can also override the pause tolerance on an existing config
+		if v := os.Getenv("STT_PAUSE_TOLERANCE_MS"); v != "" {
+			if n, err := strconv.Atoi(v); err == nil && n > 0 && apiCfg.STT.PauseToleranceMs != n {
+				apiCfg.STT.PauseToleranceMs = n
+			}
 		}
 		if !apiCfg.HasReadFromEnv {
 			if apiCfg.Server.Port != os.Getenv("DDL_RPC_PORT") {
