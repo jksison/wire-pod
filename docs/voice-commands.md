@@ -163,6 +163,15 @@ gets truncated, that number tells you whether Vector stopped sending audio
 
 ## Implementation notes
 
+- **Continuous conversation (wake-free follow-ups) is not possible on
+  firmware 2.0.1.6076ep.** Tested live (Feb 2026): all voice streaming is
+  robot-initiated, there is no "start listening" RPC among the 84 external
+  interface calls, and the `is_final=false` experiment (KEEP_SESSION_OPEN)
+  neither re-opened the mic nor kept a session alive — it additionally
+  suppressed Vector's spoken replies. Each utterance requires the wake word.
+  The experiment code remains behind the toggle as a documented negative
+  result; leave it off.
+
 - Reminders/timers/alarms: `chipper/pkg/wirepod/reminders/` (scheduler in
   `reminders.go`, speech parsing in `parser.go`).
 - Everything else: `chipper/pkg/wirepod/assistant/`, wired into the voice
