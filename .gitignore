@@ -43,3 +43,5 @@
 .DS_Store
 /chipper/openaiChats.json
 /chipper/reminders.json
+/chipper/speechRate.json
+/chipper/assistantMemory.json
