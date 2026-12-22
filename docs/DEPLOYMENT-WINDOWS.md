@@ -45,6 +45,9 @@ All work is pushed to `git@github.com:jksison/wire-pod.git`.
 ```powershell
 git clone https://github.com/jksison/wire-pod
 cd wire-pod
+# Or just run `setup.bat` from the repo root: it walks through this guide
+# interactively (checks git/WSL2/Docker, builds, starts) and never installs
+# anything without a prompt.
 # main now carries everything the docker-whisper branch had, plus later fixes
 # EDIT compose.yaml first: set TZ to your timezone!
 docker compose build     # must build locally; do NOT let it pull ghcr.io upstream image
