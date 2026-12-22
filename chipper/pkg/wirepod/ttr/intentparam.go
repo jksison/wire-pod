@@ -18,7 +18,7 @@ func ParamChecker(req interface{}, intent string, speechText string, botSerial s
 	var newIntent string
 	var isParam bool
 	var intentParams map[string]string
-	var botLocation string = "San Francisco"
+	var botLocation string = "Toronto, Ontario, Canada"
 	var botUnits string = "F"
 	var botPlaySpecific bool = false
 	var botIsEarlyOpus bool = false
@@ -319,7 +319,7 @@ func ParamCheckerSlotsEnUS(req interface{}, intent string, slots map[string]stri
 	var newIntent string
 	var isParam bool
 	var intentParams map[string]string
-	var botLocation string = "San Francisco"
+	var botLocation string = "Toronto, Ontario, Canada"
 	var botUnits string = "F"
 	var botPlaySpecific bool = false
 	var botIsEarlyOpus bool = false
@@ -511,7 +511,7 @@ func prehistoricParamChecker(req interface{}, intent string, speechText string) 
 	var newIntent string
 	var isParam bool
 	var intentParams map[string]string
-	var botLocation string = "San Francisco"
+	var botLocation string = "Toronto, Ontario, Canada"
 	var botUnits string = "F"
 	if strings.Contains(intent, "intent_photo_take_extend") {
 		isParam = true

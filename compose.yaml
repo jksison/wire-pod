@@ -30,7 +30,7 @@ services:
       # suppresses replies. Leave unset.
       KEEP_SESSION_OPEN: ${KEEP_SESSION_OPEN:-}
       # timezone matters for alarms/reminders — change to yours, or set TZ in a .env file
-      TZ: ${TZ:-America/Toronto}
+      TZ: ${TZ:-America/New_York}
     ports:
       - "80:80"
       - "443:443"
