@@ -1,6 +1,10 @@
 package wirepod_ttr
 
-import "github.com/kercre123/wire-pod/chipper/pkg/vars"
+import (
+	"os"
+
+	"github.com/kercre123/wire-pod/chipper/pkg/vars"
+)
 
 // isFinalForResponse decides the IsFinal flag sent with responses to voice
 // commands. Normal mode always sends true (the session ends after our
@@ -17,8 +21,12 @@ func isFinalForResponse(keepSessionOpen bool) bool {
 	return !keepSessionOpen
 }
 
-// isFinalNow is the config-aware wrapper used at response sites.
-// Always returns true in practice unless the (broken) experiment toggle is on.
+// isFinalNow reads the experiment toggle straight from the environment.
+// It is deliberately NOT persisted in apiConfig.json: an earlier version
+// stored it there, and the flag then outlived the env var across restarts —
+// silently suppressing Vector's replies long after the experiment ended.
+// Unset (or anything falsy) always means off.
 func isFinalNow() bool {
-	return isFinalForResponse(vars.Config().STT.KeepSessionOpen)
+	_, val := vars.EnvBoolSetting(os.Getenv("KEEP_SESSION_OPEN"))
+	return isFinalForResponse(val)
 }

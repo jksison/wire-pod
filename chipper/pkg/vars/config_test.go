@@ -17,9 +17,9 @@ func TestEnvBoolSetting(t *testing.T) {
 		{"garbage", true, false},
 	}
 	for _, c := range cases {
-		set, val := envBoolSetting(c.in)
+		set, val := EnvBoolSetting(c.in)
 		if set != c.set || val != c.want {
-			t.Errorf("envBoolSetting(%q) = (%v, %v), want (%v, %v)", c.in, set, val, c.set, c.want)
+			t.Errorf("EnvBoolSetting(%q) = (%v, %v), want (%v, %v)", c.in, set, val, c.set, c.want)
 		}
 	}
 }
