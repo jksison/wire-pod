@@ -13,11 +13,21 @@ services:
       STT_SERVICE: whisper.cpp
       # whisper model: tiny, base, small, medium, large-v3 (downloaded on first run)
       WHISPER_MODEL: small
+      # transcription language (BCP-47)
+      STT_LANGUAGE: ${STT_LANGUAGE:-en-US}
+      # verbose timestamped console logs (docker compose logs -f wire-pod)
+      DEBUG_LOGGING: ${DEBUG_LOGGING:-true}
       # silence window (ms) that ends an utterance; higher survives breath
       # pauses in long commands (default 500)
       STT_PAUSE_TOLERANCE_MS: ${STT_PAUSE_TOLERANCE_MS:-900}
-      # Continuous-conversation experiment (off by default): reply with
-      # is_final=false so the firmware may keep the mic session open.
+      # extra words to bias whisper toward (comma/semicolon separated),
+      # e.g. "Jarvis, kitchen" — empty = built-in wire-pod vocabulary only
+      STT_VOCAB: ${STT_VOCAB:-}
+      # beam search for transcription: >1 trades latency for accuracy,
+      # e.g. 5; empty/1 = greedy (default)
+      WHISPER_BEAM_SIZE: ${WHISPER_BEAM_SIZE:-}
+      # Continuous-conversation experiment — DEAD END on ep firmware, it
+      # suppresses replies. Leave unset.
       KEEP_SESSION_OPEN: ${KEEP_SESSION_OPEN:-}
       # timezone matters for alarms/reminders — change to yours, or set TZ in a .env file
       TZ: ${TZ:-America/Toronto}

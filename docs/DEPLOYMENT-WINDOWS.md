@@ -76,6 +76,11 @@ The repo contains **no secrets and no config** (gitignored by design). Re-enter 
 2. **Weather**: provider → Open-Meteo (no key needed)
 3. Robot setup/pairing as per standard wire-pod flow
 
+Optional transcription tuning (env vars in compose.yaml or a `.env` file):
+- `STT_VOCAB` — extra words to bias whisper toward, comma-separated
+- `WHISPER_BEAM_SIZE=5` — beam search: more accurate, slower (default greedy)
+- `STT_PAUSE_TOLERANCE_MS` — silence window that ends an utterance (default 900 here)
+
 Config persists in the `wire-pod-data` Docker volume (incl. `apiConfig.json`,
 `reminders.json`) across container rebuilds.
 
