@@ -7,6 +7,7 @@ import (
 
 	"github.com/kercre123/wire-pod/chipper/pkg/logger"
 	"github.com/kercre123/wire-pod/chipper/pkg/wirepod/assistant"
+	"github.com/kercre123/wire-pod/chipper/pkg/wirepod/memoryverse"
 	"github.com/kercre123/wire-pod/chipper/pkg/wirepod/reminders"
 )
 
@@ -24,6 +25,11 @@ func LoadPlugins() {
 	// good-morning routine, camera vision)
 	assistant.Speak = KGSim
 	assistant.WeatherFn = summarizeWeather
+
+	// wire up Memory Verse (NKJV verse library + reading history). Note:
+	// KGSim only confirms the utterance was queued for speech, not that
+	// playback completed — see the memoryverse package docs.
+	memoryverse.Speak = KGSim
 
 	logger.Println("Loading plugins")
 	entries, err := os.ReadDir("./plugins")

@@ -93,6 +93,10 @@ persist_files() {
     link_file chipper/customIntents.json
     link_file chipper/pico.key
     link_file chipper/useepod
+    # Memory Verse: NKJV verse library + reading history (separate files so
+    # history retention purging can never touch the library)
+    link_file chipper/verseLibrary.json
+    link_file chipper/verseHistory.json
     link_file_with_default chipper/source.sh "${DEFAULT_SOURCE}"
 }
 

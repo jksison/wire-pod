@@ -115,6 +115,34 @@ chat actually knows your life.
 
 Stored in `assistantMemory.json` next to `reminders.json`.
 
+## 📖 Memory Verse
+
+NKJV memory verses from a local library — one new verse per day, no repeats,
+with category requests and date recall. See [MEMORY-VERSE.md](MEMORY-VERSE.md)
+for setup (the NKJV text corpus must be imported before first use).
+
+| Say | What happens |
+| --- | --- |
+| "Memory verse" | Reads a verse not read today (random, unbiased) |
+| "Memory verse about hope" | Category-filtered request |
+| "Give me a love memory verse" | Category before the noun works too |
+| "What memory verse did you read today?" | Count + references for today |
+| "What memory verses did you read on December 20?" | Most recent Dec 20; rejected if older than the 60-day window |
+| "Read the memory verses from yesterday" | Full text of that day's readings, in order |
+| "Read them" / "Read the full text" | Follow-up after a recall |
+
+- Categories: praise, love, hope, faith, salvation, prayer, peace, courage,
+  wisdom, service. Unknown categories get a spoken list of what's supported.
+- A verse is recorded as read when its speech is queued (wire-pod's TTS only
+  confirms dispatch, not playback).
+- Near-simultaneous requests can't get the same verse (short-lived
+  reservations); failed speech releases the reservation and records nothing.
+- Reading history keeps today + the previous 59 local days (configurable
+  timezone, default America/Toronto) in `verseHistory.json`; the library
+  (`verseLibrary.json`) is never purged.
+- Import NKJV text via `POST /api/import_memory_verses` (JSON corpus; see
+  the guide). The seeded library has 250 references but no text until then.
+
 ## 🗣️ Speech speed
 
 | Say | What happens |

@@ -38,15 +38,20 @@ var (
 	CustomIntentsPath string = "./customIntents.json"
 	RemindersPath     string = "./reminders.json"
 	MemoryPath        string = "./assistantMemory.json"
-	SpeechRatePath    string = "./speechRate.json"
-	BotConfigsPath    string = "./botConfig.json"
-	BotInfoPath       string = "./jdocs/botSdkInfo.json"
-	BotInfoName       string = "botSdkInfo.json"
-	PodName           string = "wire-pod"
-	VoskModelPath     string = "../vosk/models/"
-	WhisperModelPath  string = "../whisper.cpp/models/"
-	SessionCertPath   string = "./session-certs/"
-	VersionFile       string = "./version"
+	// Memory Verse feature (chipper/pkg/wirepod/memoryverse): verse library
+	// and reading history are separate files so history purging can never
+	// touch the library.
+	VerseLibraryPath string = "./verseLibrary.json"
+	VerseHistoryPath string = "./verseHistory.json"
+	SpeechRatePath   string = "./speechRate.json"
+	BotConfigsPath   string = "./botConfig.json"
+	BotInfoPath      string = "./jdocs/botSdkInfo.json"
+	BotInfoName      string = "botSdkInfo.json"
+	PodName          string = "wire-pod"
+	VoskModelPath    string = "../vosk/models/"
+	WhisperModelPath string = "../whisper.cpp/models/"
+	SessionCertPath  string = "./session-certs/"
+	VersionFile      string = "./version"
 )
 
 var (
@@ -256,6 +261,8 @@ func Init() {
 		CustomIntentsPath = join(podDir, CustomIntentsPath)
 		RemindersPath = join(podDir, RemindersPath)
 		MemoryPath = join(podDir, MemoryPath)
+		VerseLibraryPath = join(podDir, VerseLibraryPath)
+		VerseHistoryPath = join(podDir, VerseHistoryPath)
 		SpeechRatePath = join(podDir, SpeechRatePath)
 		BotConfigsPath = join(podDir, BotConfigsPath)
 		BotInfoPath = JdocsDir + "/" + BotInfoName

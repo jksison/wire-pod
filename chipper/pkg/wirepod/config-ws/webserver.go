@@ -19,6 +19,7 @@ import (
 	"github.com/kercre123/wire-pod/chipper/pkg/vars"
 	"github.com/kercre123/wire-pod/chipper/pkg/webguard"
 	"github.com/kercre123/wire-pod/chipper/pkg/wirepod/localization"
+	"github.com/kercre123/wire-pod/chipper/pkg/wirepod/memoryverse"
 	processreqs "github.com/kercre123/wire-pod/chipper/pkg/wirepod/preqs"
 	botsetup "github.com/kercre123/wire-pod/chipper/pkg/wirepod/setup"
 )
@@ -59,6 +60,8 @@ func apiHandler(w http.ResponseWriter, r *http.Request) {
 		handleIsRunning(w)
 	case "delete_chats":
 		handleDeleteChats(w)
+	case "import_memory_verses":
+		handleImportMemoryVerses(w, r)
 	case "get_ota":
 		handleGetOTA(w, r)
 	case "get_version_info":
@@ -332,6 +335,28 @@ func handleIsRunning(w http.ResponseWriter) {
 func handleDeleteChats(w http.ResponseWriter) {
 	vars.ClearRememberedChats()
 	fmt.Fprint(w, "done")
+}
+
+// handleImportMemoryVerses accepts an NKJV verse corpus (JSON) and merges it
+// into the Memory Verse library. It reports a per-entry validation summary.
+func handleImportMemoryVerses(w http.ResponseWriter, r *http.Request) {
+	if !webguard.RequireJSON(w, r) {
+		return
+	}
+	// Corpus files can be large (a full Bible is ~4.5 MB); cap the body so a
+	// malformed request cannot exhaust memory.
+	body, err := io.ReadAll(io.LimitReader(r.Body, 32<<20))
+	if err != nil {
+		http.Error(w, "could not read request body", http.StatusBadRequest)
+		return
+	}
+	summary, err := memoryverse.ImportJSON(body)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(summary)
 }
 
 func handleGetOTA(w http.ResponseWriter, r *http.Request) {

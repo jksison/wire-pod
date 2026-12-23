@@ -59,6 +59,12 @@ type APIConfig struct {
 		EPConfig bool   `json:"epconfig"`
 		Port     string `json:"port"`
 	} `json:"server"`
+	MemoryVerse struct {
+		// IANA timezone used for "today"/"yesterday", spoken dates, and the
+		// 60-day reading-history window. Empty defaults to America/Toronto.
+		// Env override: VERSE_TIMEZONE.
+		Timezone string `json:"timezone"`
+	} `json:"memory_verse"`
 	HasReadFromEnv   bool `json:"hasreadfromenv"`
 	PastInitialSetup bool `json:"pastinitialsetup"`
 }
