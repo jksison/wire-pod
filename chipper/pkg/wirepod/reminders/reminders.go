@@ -15,7 +15,7 @@ import (
 
 const (
 	repeatInterval = 5 * time.Minute
-	giveUpAfter    = 30 * time.Minute
+	giveUpAfter    = 1 * time.Hour
 	tickInterval   = 15 * time.Second
 )
 

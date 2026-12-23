@@ -18,7 +18,7 @@ Development happens on a MacBook (Apple Silicon, macOS):
 - LLM: remote Qwen model over Tailscale —
   `knowledge.provider=custom`, endpoint `http://lambda-vector.bilby-dragon.ts.net:8002/v1`
 - Weather: Open-Meteo provider (no API key), added in our fork
-- Alarms/reminders: custom feature in our fork (repeat every 5 min until acknowledged)
+- Alarms/reminders: custom feature in our fork (repeat every 5 min until acknowledged, giving up after 1 hour)
 - Robot: Vector 1.0, serial `00802d1e`, discovers wire-pod via mDNS
   (`escapepod._app-proto._tcp`, port 8084)
 

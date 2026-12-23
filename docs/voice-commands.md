@@ -37,7 +37,7 @@ Set a countdown; Vector announces when it's up, once.
 
 - Times understood: "in N minutes/hours", "in an hour", "at H[:MM] [am|pm]",
   "tomorrow (at N)", "noon", "midnight", bare "7 o'clock"/"7am"/"7:23".
-- Unacknowledged one-shots repeat every 5 minutes for up to 30 minutes,
+- Unacknowledged one-shots repeat every 5 minutes for up to 1 hour,
   then give up.
 
 ### Selective cancellation only
