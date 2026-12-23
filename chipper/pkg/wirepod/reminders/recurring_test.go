@@ -159,7 +159,7 @@ func TestMissedRecurringIsRescheduledSilently(t *testing.T) {
 	}
 }
 
-func TestRecurringAckDoesNotCancel(t *testing.T) {
+func TestRecurringCancelSafety(t *testing.T) {
 	resetStore(t)
 	esn := "TESTBOT"
 
@@ -168,25 +168,30 @@ func TestRecurringAckDoesNotCancel(t *testing.T) {
 	reminders[0].Recur = "daily"
 	mu.Unlock()
 
-	// "thanks" must NOT cancel the daily alarm when nothing else is pending
+	// "thanks" passes through and cancels nothing
 	if HandleText(esn, "thanks") {
 		t.Fatal("ack should pass through when only recurring alarms are pending")
+	}
+
+	// bulk "cancel my reminders" no longer wipes anything; it asks for a target
+	if !HandleText(esn, "cancel my reminders") {
+		t.Fatal("bulk cancel phrase should be handled with guidance")
 	}
 	mu.Lock()
 	count := len(pending())
 	mu.Unlock()
 	if count != 1 {
-		t.Fatalf("recurring alarm should survive ack, pending=%d", count)
+		t.Fatalf("bulk cancel must not remove anything, pending=%d", count)
 	}
 
-	// but an explicit cancel still removes it
-	if !HandleText(esn, "cancel my reminders") {
-		t.Fatal("explicit cancel not handled")
+	// selective recurring cancel still works
+	if !HandleText(esn, "cancel my daily alarm") {
+		t.Fatal("selective recurring cancel not handled")
 	}
 	mu.Lock()
 	count = len(pending())
 	mu.Unlock()
 	if count != 0 {
-		t.Fatalf("explicit cancel should remove recurring alarms, pending=%d", count)
+		t.Fatalf("selective cancel should remove the recurring alarm, pending=%d", count)
 	}
 }

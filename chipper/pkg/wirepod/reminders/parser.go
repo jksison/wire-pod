@@ -174,23 +174,9 @@ func ParseRecurringAlarm(text string) (recur string, hour, minute int, ok bool) 
 	if m == nil {
 		return "", 0, 0, false
 	}
-	switch word := m[1]; word {
-	case "day", "daily":
-		recur = "daily"
-	case "weekday", "weekdays":
-		recur = "weekdays"
-	case "weekend", "weekends":
-		recur = "weekends"
-	default:
-		for key := range dayWords {
-			if strings.HasPrefix(word, key) {
-				recur = key
-				break
-			}
-		}
-		if recur == "" {
-			return "", 0, 0, false
-		}
+	recur = recurCode(m[1])
+	if recur == "" {
+		return "", 0, 0, false
 	}
 	tm := atTimeRe.FindStringSubmatch(t)
 	if tm == nil {

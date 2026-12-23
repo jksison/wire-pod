@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -204,58 +205,65 @@ func addLocked(r Reminder) {
 	save()
 }
 
-// cancelSimple removes all non-recurring pending reminders for an ESN and
-// returns how many were removed. Recurring alarms survive casual acks.
-func cancelSimple(esn string) int {
-	mu.Lock()
-	defer mu.Unlock()
-	load()
-	kept := reminders[:0]
-	n := 0
-	for _, r := range reminders {
-		if !r.Done && r.Recur == "" && (esn == "" || r.ESN == esn) {
-			n++
-			continue
-		}
-		if !r.Done {
-			kept = append(kept, r)
-		}
+// describeReminder renders one pending reminder as speakable text, e.g.
+// "take my meds at 7:00 pm" or "every weekday alarm at 7:00 am".
+func describeReminder(r Reminder) string {
+	switch {
+	case r.Recur != "":
+		return RecurPhrase(r.Recur) + " alarm at " + r.FireAt.Format("3:04 pm")
+	case r.IsTimer:
+		return "timer at " + r.FireAt.Format("3:04 pm")
+	case r.IsAlarm || r.Text == "":
+		return "alarm at " + r.FireAt.Format("3:04 pm")
+	default:
+		return r.Text + " at " + r.FireAt.Format("3:04 pm")
 	}
-	reminders = kept
-	save()
-	return n
 }
 
-func hasSimplePending(esn string) bool {
-	mu.Lock()
-	defer mu.Unlock()
-	load()
-	for _, r := range reminders {
-		if !r.Done && r.Recur == "" && (esn == "" || r.ESN == esn) {
-			return true
+// matchCancel reports whether a pending reminder satisfies every selector in
+// sel (AND semantics). Selectors left at their zero value match anything.
+func matchCancel(r Reminder, sel cancelSelectors) bool {
+	if sel.recur != "" && r.Recur != sel.recur {
+		return false
+	}
+	if sel.hour >= 0 {
+		if r.FireAt.Hour() != sel.hour {
+			return false
+		}
+		if sel.minute >= 0 && r.FireAt.Minute() != sel.minute {
+			return false
 		}
 	}
-	return false
+	if sel.about != "" && !aboutMatches(r.Text, sel.about) {
+		return false
+	}
+	return true
 }
 
-func cancelAll(esn string) int {
+// cancelMatching removes this robot's pending reminders that match every
+// selector given, and returns how many were removed plus a description of
+// each (for the spoken confirmation). Selective by design: there is
+// deliberately no "cancel everything" code path any more.
+func cancelMatching(esn string, sel cancelSelectors) (int, []string) {
 	mu.Lock()
 	defer mu.Unlock()
 	load()
-	kept := reminders[:0]
+	var kept []Reminder
 	n := 0
+	descs := []string{}
 	for _, r := range reminders {
-		if !r.Done && (esn == "" || r.ESN == esn) {
+		if !r.Done && r.ESN == esn && matchCancel(r, sel) {
 			n++
+			descs = append(descs, describeReminder(r))
 			continue
 		}
-		if !r.Done {
-			kept = append(kept, r)
-		}
+		kept = append(kept, r)
 	}
 	reminders = kept
-	save()
-	return n
+	if n > 0 {
+		save()
+	}
+	return n, descs
 }
 
 func listText(esn string) string {
@@ -267,15 +275,7 @@ func listText(esn string) string {
 		if r.Done || (esn != "" && r.ESN != esn) {
 			continue
 		}
-		if r.Recur != "" {
-			parts = append(parts, RecurPhrase(r.Recur)+" alarm at "+r.FireAt.Format("3:04 pm"))
-		} else if r.IsTimer {
-			parts = append(parts, "timer at "+r.FireAt.Format("3:04 pm"))
-		} else if r.IsAlarm || r.Text == "" {
-			parts = append(parts, "alarm at "+r.FireAt.Format("3:04 pm"))
-		} else {
-			parts = append(parts, r.Text+" at "+r.FireAt.Format("3:04 pm"))
-		}
+		parts = append(parts, describeReminder(r))
 	}
 	if len(parts) == 0 {
 		return "You have no reminders."
@@ -289,12 +289,6 @@ func SummaryFor(esn string) string {
 	return listText(esn)
 }
 
-// explicit cancels always work and remove everything, recurring included
-var explicitCancelPhrases = []string{"cancel my reminders", "cancel my reminder", "cancel my alarms", "cancel my alarm", "stop reminding", "cancel"}
-
-// casual acknowledgments only apply while a one-shot reminder/alarm/timer is pending
-var ackPhrases = []string{"thank you", "thanks", "got it"}
-
 // HandleText checks whether the transcribed text is a reminder-related
 // command. Returns true if it handled the phrase (and spoke to the robot).
 func HandleText(esn, text string) bool {
@@ -304,36 +298,27 @@ func HandleText(esn, text string) bool {
 		return false
 	}
 
-	// explicit cancels are always handled
-	for _, p := range explicitCancelPhrases {
-		if t == p {
-			n := cancelAll(esn)
-			if n == 0 {
-				speak(esn, "You don't have any reminders or alarms set.")
-				return true
-			}
-			word := "reminders"
-			if n == 1 {
-				word = "reminder"
-			}
-			speak(esn, fmt.Sprintf("Done, %d %s cancelled.", n, word))
+	// Selective cancellation only. The old bulk wipes ("cancel my reminders"
+	// removing everything, and casual acks like "thanks" cancelling all
+	// pending one-shots) were removed: they could destroy unrelated
+	// reminders. A cancellation must now name its target — message content,
+	// fire time, and/or recurrence — and an unnamed one gets guidance.
+	if cancelTriggerRe.MatchString(t) {
+		sel, ok := parseCancelSelectors(t)
+		if !ok {
+			speak(esn, "Tell me which one to cancel, like: cancel the reminder about the dentist, or cancel my seven o'clock alarm.")
 			return true
 		}
-	}
-
-	// casual acks only apply when a one-shot reminder/alarm/timer is pending
-	if hasSimplePending(esn) {
-		for _, p := range ackPhrases {
-			if t == p {
-				n := cancelSimple(esn)
-				word := "reminders"
-				if n == 1 {
-					word = "reminder"
-				}
-				speak(esn, fmt.Sprintf("You're welcome! %d %s cancelled.", n, word))
-				return true
-			}
+		n, descs := cancelMatching(esn, sel)
+		switch {
+		case n == 0:
+			speak(esn, "I couldn't find a pending reminder matching that.")
+		case n == 1:
+			speak(esn, "Done, I cancelled "+descs[0]+".")
+		default:
+			speak(esn, "Done, I cancelled "+strconv.Itoa(n)+" reminders.")
 		}
+		return true
 	}
 
 	if t == "what are my reminders" || t == "list my reminders" || t == "list reminders" {
