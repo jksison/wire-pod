@@ -18,6 +18,10 @@ import (
 var HKGclient houndify.Client
 var HoundEnable bool = true
 
+// streamAudioToHoundify is indirected so tests can simulate Houndify
+// failures without a live mic stream or API credentials.
+var streamAudioToHoundify = StreamAudioToHoundify
+
 func ParseSpokenResponse(serverResponseJSON string) (string, error) {
 	result := make(map[string]interface{})
 	err := json.Unmarshal([]byte(serverResponseJSON), &result)
@@ -59,9 +63,15 @@ func houndifyKG(req sr.SpeechRequest) string {
 	var apiResponse string
 	if vars.Config().Knowledge.Enable && vars.Config().Knowledge.Provider == "houndify" {
 		logger.Println("Sending request to Houndify...")
-		serverResponse := StreamAudioToHoundify(req, HKGclient)
+		serverResponse := streamAudioToHoundify(req, HKGclient)
 		apiResponse, _ = ParseSpokenResponse(serverResponse)
 		logger.Println("Houndify response: " + apiResponse)
+		if strings.TrimSpace(apiResponse) == "" {
+			// Houndify captured nothing usable (or failed outright). The robot
+			// stays silent when SpokenText is empty, so confirm the failure
+			// audibly instead of letting the activated mic session end quietly.
+			apiResponse = "Sorry, I didn't catch that."
+		}
 	} else {
 		apiResponse = "Houndify is not enabled."
 		logger.Println("Houndify is not enabled.")

@@ -50,10 +50,12 @@ func (s *Server) ProcessIntent(req *vtt.IntentRequest) (*vtt.IntentResponse, err
 			if err.Error() == "inference not understood" {
 				logger.Println("No intent was matched")
 				ttr.IntentPass(req, "intent_system_unmatched", "voice processing error", map[string]string{"error": err.Error()}, true)
+				speakFeedback(req.Device, "Sorry, I didn't understand that.")
 				return nil, nil
 			}
 			logger.Println(err)
 			ttr.IntentPass(req, "intent_system_noaudio", "voice processing error", map[string]string{"error": err.Error()}, true)
+			speakFeedback(req.Device, "Sorry, I didn't catch that.")
 			return nil, nil
 		}
 		ttr.ParamCheckerSlotsEnUS(req, intent, slots, speechReq.IsOpus, speechReq.Device)

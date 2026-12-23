@@ -7,7 +7,9 @@ import (
 
 	pb "github.com/digital-dream-labs/api/go/chipperpb"
 	"github.com/kercre123/wire-pod/chipper/pkg/vtt"
+	"github.com/kercre123/wire-pod/chipper/pkg/vars"
 	sr "github.com/kercre123/wire-pod/chipper/pkg/wirepod/speechrequest"
+	"github.com/soundhound/houndify-sdk-go"
 	"google.golang.org/grpc"
 )
 
@@ -41,6 +43,21 @@ func (m *mockKGStream) Recv() (*pb.StreamingKnowledgeGraphRequest, error) {
 	return nil, io.EOF
 }
 
+// mockIntentStream records legacy-intent responses and returns EOF on Recv.
+type mockIntentStream struct {
+	grpc.ServerStream
+	sent []*pb.IntentResponse
+}
+
+func (m *mockIntentStream) Send(r *pb.IntentResponse) error {
+	m.sent = append(m.sent, r)
+	return nil
+}
+
+func (m *mockIntentStream) Recv() (*pb.StreamingIntentRequest, error) {
+	return nil, io.EOF
+}
+
 // withTestDeps swaps in a stub STT handler and captures feedback speech.
 // Restores package state on cleanup.
 func withTestDeps(t *testing.T, stt func() (string, error)) *[]string {
@@ -54,6 +71,24 @@ func withTestDeps(t *testing.T, stt func() (string, error)) *[]string {
 	}
 	t.Cleanup(func() {
 		sttHandler, speakFn = prevSTT, prevSpeak
+	})
+	return &spoken
+}
+
+// withTestDepsSTI swaps in a stub speech-to-intent handler (the isSti path)
+// and captures feedback speech. Restores package state on cleanup.
+func withTestDepsSTI(t *testing.T, sti func() (string, map[string]string, error)) *[]string {
+	t.Helper()
+	prevSTI, prevIsSti, prevSpeak := stiHandler, isSti, speakFn
+	var spoken []string
+	stiHandler = func(sr.SpeechRequest) (string, map[string]string, error) { return sti() }
+	isSti = true
+	speakFn = func(_, text string) error {
+		spoken = append(spoken, text)
+		return nil
+	}
+	t.Cleanup(func() {
+		stiHandler, isSti, speakFn = prevSTI, prevIsSti, prevSpeak
 	})
 	return &spoken
 }
@@ -129,5 +164,68 @@ func TestStreamingKGSpeaksFeedbackOnSttFailure(t *testing.T) {
 				t.Errorf("expected nothing sent to robot on capture failure, got %+v", stream.sent)
 			}
 		})
+	}
+}
+
+func TestProcessIntentStiErrorSpeaksFeedback(t *testing.T) {
+	spoken := withTestDepsSTI(t, func() (string, map[string]string, error) {
+		return "", nil, errors.New("inference exploded")
+	})
+	stream := &mockIntentStream{}
+	req := &vtt.IntentRequest{
+		Device:   "TESTBOT",
+		Session:  "testsession",
+		Stream:   stream,
+		FirstReq: &pb.StreamingIntentRequest{},
+	}
+
+	_, err := (&Server{}).ProcessIntent(req)
+	if err != nil {
+		t.Fatalf("ProcessIntent returned error: %v", err)
+	}
+	if len(*spoken) != 1 || (*spoken)[0] != "Sorry, I didn't catch that." {
+		t.Errorf("expected one 'didn't catch' feedback, got %v", *spoken)
+	}
+}
+
+func TestProcessIntentGraphStiNotUnderstoodSpeaksFeedback(t *testing.T) {
+	spoken := withTestDepsSTI(t, func() (string, map[string]string, error) {
+		return "", nil, errors.New("inference not understood")
+	})
+	stream := &mockIGStream{}
+	req := &vtt.IntentGraphRequest{
+		Device:   "TESTBOT",
+		Session:  "testsession",
+		Stream:   stream,
+		FirstReq: &pb.StreamingIntentGraphRequest{},
+	}
+
+	_, err := (&Server{}).ProcessIntentGraph(req)
+	if err != nil {
+		t.Fatalf("ProcessIntentGraph returned error: %v", err)
+	}
+	if len(*spoken) != 1 || (*spoken)[0] != "Sorry, I didn't understand that." {
+		t.Errorf("expected one 'didn't understand' feedback, got %v", *spoken)
+	}
+}
+
+func TestHoundifyKGEmptyResponseFallsBackToAudibleMessage(t *testing.T) {
+	prevKnowledge := vars.Config().Knowledge
+	vars.UpdateConfig(func(c *vars.APIConfig) {
+		c.Knowledge.Enable = true
+		c.Knowledge.Provider = "houndify"
+	})
+	prevStream := streamAudioToHoundify
+	streamAudioToHoundify = func(sr.SpeechRequest, houndify.Client) string { return "" }
+	t.Cleanup(func() {
+		streamAudioToHoundify = prevStream
+		vars.UpdateConfig(func(c *vars.APIConfig) {
+			c.Knowledge = prevKnowledge
+		})
+	})
+
+	got := houndifyKG(sr.SpeechRequest{Device: "TESTBOT", Session: "testsession"})
+	if got != "Sorry, I didn't catch that." {
+		t.Errorf("expected audible fallback for empty Houndify response, got %q", got)
 	}
 }
