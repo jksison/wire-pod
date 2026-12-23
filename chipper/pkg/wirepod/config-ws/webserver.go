@@ -337,7 +337,7 @@ func handleDeleteChats(w http.ResponseWriter) {
 	fmt.Fprint(w, "done")
 }
 
-// handleImportMemoryVerses accepts an NKJV verse corpus (JSON) and merges it
+// handleImportMemoryVerses accepts a KJV verse corpus (JSON) and merges it
 // into the Memory Verse library. It reports a per-entry validation summary.
 func handleImportMemoryVerses(w http.ResponseWriter, r *http.Request) {
 	if !webguard.RequireJSON(w, r) {

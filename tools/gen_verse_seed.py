@@ -4,9 +4,10 @@
 Parses the starter reference list verbatim and emits
 chipper/pkg/wirepod/memoryverse/seed/verses.seed.json.
 
-Verse TEXT is intentionally left empty: NKJV text must come from a corpus
-file supplied by the operator (see docs/MEMORY-VERSE.md). No wording is
-generated, paraphrased, or guessed here.
+Verse TEXT is intentionally left empty at generation time: run
+ tools/fetch_kjv_text.py afterwards to fill in the King James Version text
+(public domain) from the Free Use Bible API. No wording is generated,
+paraphrased, or guessed by either script.
 """
 import json
 import re
@@ -108,7 +109,7 @@ def parse():
                 verses.append({
                     "id": vid,
                     "reference": f"{book_norm} {ch}:{v}",
-                    "text": "",  # filled by NKJV corpus import; never guessed
+                    "text": "",  # filled by tools/fetch_kjv_text.py (KJV); never guessed
                     "tags": tags,
                 })
                 section_counts[current_tag] += 1
@@ -125,11 +126,12 @@ def main():
     ids = [v["id"] for v in verses]
     assert len(set(ids)) == len(ids), "duplicate ids"
     assert all(v["tags"] for v in verses), "empty tags"
-    assert all(v["text"] == "" for v in verses), "text must be empty until NKJV import"
+    assert all(v["text"] == "" for v in verses), "text must be empty at generation; run tools/fetch_kjv_text.py next"
     out = Path(__file__).resolve().parent.parent / "chipper" / "pkg" / "wirepod" / "memoryverse" / "seed" / "verses.seed.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(verses, indent=1) + "\n", encoding="utf-8")
     print("wrote", out)
+    print("next: python tools/fetch_kjv_text.py  (fills KJV text from bible.helloao.org)")
 
 
 if __name__ == "__main__":

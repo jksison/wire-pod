@@ -24,8 +24,8 @@ func TestSeedLibrary_Integrity(t *testing.T) {
 		if len(v.Tags) == 0 {
 			t.Errorf("%s has no tags", v.ID)
 		}
-		if v.Readable() {
-			t.Errorf("%s must have no text until NKJV import", v.ID)
+		if !v.Readable() {
+			t.Errorf("%s must ship with KJV text in the seed", v.ID)
 		}
 		if _, err := ParseRef(v.Reference); err != nil {
 			t.Errorf("seed reference %q invalid: %v", v.Reference, err)
@@ -73,8 +73,8 @@ func TestImport_ValidationAndSummary(t *testing.T) {
 	resetTest(t, toronto(t, 2026, time.December, 23, 9, 0, 0))
 
 	payload := `[
-	  {"reference": "Psalm 119:114", "text": "NKJV text one"},
-	  {"reference": "Romans 8:28", "text": "NKJV text two", "tags": ["hope", "comfort"]},
+	  {"reference": "Psalm 119:114", "text": "KJV text one"},
+	  {"reference": "Romans 8:28", "text": "KJV text two", "tags": ["hope", "comfort"]},
 	  {"reference": "John 3:16", "text": ""},
 	  {"reference": "Nonexistent 1:1", "text": "x"},
 	  {"reference": "Malachi 5:1", "text": "x"},
@@ -110,14 +110,14 @@ func TestImport_ValidationAndSummary(t *testing.T) {
 		byID[v.ID] = v
 	}
 	p := byID["psalm-119-114"]
-	if p.Text != "NKJV text one" {
+	if p.Text != "KJV text one" {
 		t.Errorf("seeded verse text not updated: %q", p.Text)
 	}
 	if !p.HasTag("hope") {
 		t.Errorf("seeded tag lost on update: %v", p.Tags)
 	}
 	r := byID["romans-8-28"]
-	if r.Text != "NKJV text two" || len(r.Tags) != 2 {
+	if r.Text != "KJV text two" || len(r.Tags) != 2 {
 		t.Errorf("new verse wrong: %+v", r)
 	}
 	if len(snap) != 251 {
@@ -179,18 +179,29 @@ func TestLibrary_EmptyFileBootstrapsSeed(t *testing.T) {
 	}
 }
 
-func TestImport_RejectsNonNKJV(t *testing.T) {
+func TestImport_RejectsNonKJV(t *testing.T) {
 	resetTest(t, toronto(t, 2026, time.December, 23, 9, 0, 0))
-	_, err := ImportJSON([]byte(`{"translation": "NIV", "verses": [{"reference": "John 3:16", "text": "x"}]}`))
+	// A top-level translation claim other than KJV refuses the whole import.
+	_, err := ImportJSON([]byte(`{"translation": "NKJV", "verses": [{"reference": "John 3:16", "text": "x"}]}`))
 	if err == nil {
-		t.Error("top-level non-NKJV translation must be refused")
+		t.Error("top-level non-KJV translation must be refused")
 	}
-	summary, err := ImportJSON([]byte(`[{"reference": "John 3:16", "text": "x", "translation": "KJV"}]`))
+	// A per-entry translation claim other than KJV rejects that entry.
+	summary, err := ImportJSON([]byte(`[{"reference": "John 3:16", "text": "x", "translation": "NKJV"}]`))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if summary.Rejected != 1 || summary.Imported != 0 {
-		t.Errorf("per-entry non-NKJV translation must be rejected: %+v", summary)
+	if summary.Rejected != 1 || summary.Imported != 0 || summary.Updated != 0 {
+		t.Errorf("per-entry non-KJV translation must be rejected: %+v", summary)
+	}
+	// An explicit KJV claim is accepted (and updates the seeded verse, whose
+	// tags are kept because the entry carries none).
+	summary, err = ImportJSON([]byte(`[{"reference": "John 3:16", "text": "KJV wording", "translation": "KJV"}]`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if summary.Updated != 1 || summary.Rejected != 0 {
+		t.Errorf("explicit KJV translation should be accepted: %+v", summary)
 	}
 }
 

@@ -13,9 +13,9 @@ import (
 	"github.com/kercre123/wire-pod/chipper/pkg/vars"
 )
 
-// Verse is one library entry. Text is NKJV only and is populated exclusively
-// by validated corpus imports — it is never generated, paraphrased, or
-// substituted from another translation.
+// Verse is one library entry. Text is KJV (public domain) — the seed ships
+// with text, and additional or corrected wording arrives by validated corpus
+// import; it is never generated, paraphrased, or substituted.
 type Verse struct {
 	ID        string   `json:"id"`
 	Reference string   `json:"reference"`
@@ -75,7 +75,7 @@ func loadLibraryLocked() {
 			library = nil
 			return
 		}
-		logger.Println("MemoryVerse: created verse library with " + strconv.Itoa(len(library)) + " starter references (no NKJV text yet)")
+		logger.Println("MemoryVerse: created verse library with " + strconv.Itoa(len(library)) + " starter references")
 		saveLibraryLocked()
 		return
 	}

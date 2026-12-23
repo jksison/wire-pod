@@ -26,7 +26,7 @@ func LoadPlugins() {
 	assistant.Speak = KGSim
 	assistant.WeatherFn = summarizeWeather
 
-	// wire up Memory Verse (NKJV verse library + reading history). Note:
+	// wire up Memory Verse (KJV verse library + reading history). Note:
 	// KGSim only confirms the utterance was queued for speech, not that
 	// playback completed — see the memoryverse package docs.
 	memoryverse.Speak = KGSim

@@ -8,18 +8,20 @@ import (
 	"github.com/kercre123/wire-pod/chipper/pkg/logger"
 )
 
-// NKJV corpus import.
+// KJV corpus import.
 //
-// The seeded starter library contains references and tags but NO verse
-// text: NKJV wording may only come from a corpus file the operator
-// supplies (NKJV is a copyrighted translation; wire-pod never ships,
-// generates, or substitutes text). Import accepts JSON in either shape:
+// The translation is the King James Version (public domain). The seeded
+// starter library ships with KJV text for its references, fetched from
+// eBible.org's eng-kjv2006 via the Free Use Bible API (bible.helloao.org;
+// see tools/fetch_kjv_text.py). Verse text is never generated, paraphrased,
+// or substituted; additional or corrected wording may only come from a
+// corpus file the operator supplies. Import accepts JSON in either shape:
 //
 //	[ {"reference": "Psalm 119:114", "text": "...", "tags": ["hope"]}, ... ]
 //
 // or
 //
-//	{ "translation": "NKJV", "verses": [ ... ] }
+//	{ "translation": "KJV", "verses": [ ... ] }
 //
 // Per-entry rules (rejections are reported, never silent):
 //   - missing/empty text            -> rejected ("missing verse text")
@@ -33,13 +35,13 @@ import (
 //   - no tags resolvable            -> rejected ("empty tags ...")
 //     (entry tags, else the existing library entry's tags)
 //   - translation declared and it
-//     is not NKJV                   -> rejected / whole import refused
+//     is not KJV                    -> rejected / whole import refused
 //
 // An entry whose ID (canonical for its reference) matches an existing
-// library verse UPDATES it (text replaced, tags unioned) — this is how the
-// seeded library gets its NKJV text, and it makes re-imports idempotent.
+// library verse UPDATES it (text replaced, tags unioned), which makes
+// re-imports idempotent.
 
-const translationRequired = "NKJV"
+const translationRequired = "KJV"
 
 type ImportEntry struct {
 	ID          string   `json:"id"`
@@ -68,9 +70,9 @@ type importFile struct {
 	Verses      []ImportEntry `json:"verses"`
 }
 
-// ImportJSON validates and applies an NKJV corpus payload. The returned
+// ImportJSON validates and applies a KJV corpus payload. The returned
 // error is reserved for payloads that cannot be processed at all (not JSON,
-// wrong shape, or a non-NKJV translation declared at the top level);
+// wrong shape, or a non-KJV translation declared at the top level);
 // per-entry problems are collected in the summary instead.
 func ImportJSON(raw []byte) (ImportSummary, error) {
 	var summary ImportSummary

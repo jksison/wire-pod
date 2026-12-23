@@ -1,15 +1,16 @@
 // Package memoryverse implements the "Memory Verse" voice feature: on
-// request Vector reads a locally stored NKJV Bible verse that has not been
+// request Vector reads a locally stored KJV Bible verse that has not been
 // read on the current local calendar day, optionally filtered by category
 // (praise, love, hope, faith, salvation, prayer, peace, courage, wisdom,
 // service), and can recall the verses read on a recent date.
 //
 // Design notes / constraints:
 //
-//   - NKJV only. Verse text is never generated or paraphrased; it enters
-//     the library exclusively through validated corpus imports (see
-//     import.go). The seeded starter library contains references and tags
-//     with empty text until an NKJV corpus file is imported.
+//   - KJV only (public domain). Verse text is never generated or
+//     paraphrased; the seeded starter library ships with KJV text for its
+//     references (eBible.org eng-kjv2006 via bible.helloao.org, see
+//     tools/fetch_kjv_text.py), and additional or corrected text enters the
+//     library exclusively through validated corpus imports (see import.go).
 //   - Speech semantics: Speak is assigned by the ttr package to KGSim,
 //     which returns an error only when the robot connection cannot be
 //     established; once dispatched, KGSim queues the utterance and returns
@@ -130,7 +131,7 @@ func requestNewVerse(esn, tag string) {
 func selectErrorReply(se *SelectError) string {
 	switch se.Kind {
 	case KindNoText:
-		return "My verse library doesn't have any NKJV text loaded yet. Import the NKJV verse file first — the Memory Verse setup guide explains how."
+		return "My verse library doesn't have any KJV text loaded yet. Import a KJV verse file first — the Memory Verse setup guide explains how."
 	case KindNoCategory:
 		if se.Tag != "" {
 			return "I don't know any " + se.Tag + " memory verses in my library yet."

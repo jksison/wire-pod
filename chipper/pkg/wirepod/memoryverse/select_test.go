@@ -82,11 +82,15 @@ func TestReserve_NoCategoryVerses(t *testing.T) {
 
 func TestReserve_NoTextInLibrary(t *testing.T) {
 	resetTest(t, toronto(t, 2026, time.December, 23, 9, 0, 0))
-	// seeded starter library: references + tags but no NKJV text
+	// A library where no verse has text yet (e.g. before a corpus import).
+	replaceLibrary(t,
+		testVerse("a-1", "Psalm 27:14", "", "hope"),
+		testVerse("b-2", "Romans 8:28", "", "hope"),
+	)
 	_, _, err := ReserveNext("", now())
 	var se *SelectError
 	if !errors.As(err, &se) || se.Kind != KindNoText {
-		t.Fatalf("expected KindNoText for unimported seed library, got %v", err)
+		t.Fatalf("expected KindNoText for a library without verse text, got %v", err)
 	}
 }
 

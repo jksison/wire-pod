@@ -123,16 +123,20 @@ func TestHandle_UnknownCategory(t *testing.T) {
 	}
 }
 
-func TestHandle_NoNKJVTextYet(t *testing.T) {
+func TestHandle_NoTextLoaded(t *testing.T) {
 	resetTest(t, toronto(t, 2026, time.December, 23, 9, 0, 0))
-	// seeded starter library: no text imported yet
+	// A library where no verse has text yet (e.g. before a corpus import).
+	replaceLibrary(t,
+		testVerse("hope-1", "Psalm 119:114", "", "hope"),
+		testVerse("love-1", "John 3:16", "", "love"),
+	)
 	cap := &speakCapture{}
 	installSpeak(t, cap)
 
 	if !HandleText("esn-1", "memory verse") {
 		t.Fatal("should be handled")
 	}
-	if len(cap.calls) != 1 || !strings.Contains(cap.calls[0], "NKJV") {
+	if len(cap.calls) != 1 || !strings.Contains(cap.calls[0], "KJV") {
 		t.Errorf("expected an import-guidance reply, got %v", cap.calls)
 	}
 	if len(readingsForDay("2026-12-23")) != 0 {

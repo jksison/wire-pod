@@ -117,9 +117,10 @@ Stored in `assistantMemory.json` next to `reminders.json`.
 
 ## 📖 Memory Verse
 
-NKJV memory verses from a local library — one new verse per day, no repeats,
-with category requests and date recall. See [MEMORY-VERSE.md](MEMORY-VERSE.md)
-for setup (the NKJV text corpus must be imported before first use).
+KJV (King James Version) memory verses from a local library — one new verse
+per day, no repeats, with category requests and date recall. The library
+ships pre-filled with 250 public-domain KJV verses. See
+[MEMORY-VERSE.md](MEMORY-VERSE.md) for details.
 
 | Say | What happens |
 | --- | --- |
@@ -140,8 +141,8 @@ for setup (the NKJV text corpus must be imported before first use).
 - Reading history keeps today + the previous 59 local days (configurable
   timezone, default America/Toronto) in `verseHistory.json`; the library
   (`verseLibrary.json`) is never purged.
-- Import NKJV text via `POST /api/import_memory_verses` (JSON corpus; see
-  the guide). The seeded library has 250 references but no text until then.
+- Add or correct verses via `POST /api/import_memory_verses` (JSON corpus;
+  see the guide). The seeded library has 250 references with KJV text.
 
 ## 🗣️ Speech speed
 

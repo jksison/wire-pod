@@ -10,7 +10,7 @@ import (
 )
 
 // Selection errors, distinguished so the spoken reply can be helpful:
-// the library has no NKJV text at all, a category has no verses in the
+// the library has no KJV text at all, a category has no verses in the
 // library, or everything eligible was already read/reserved today.
 type SelectError struct {
 	Kind string // KindNoText | KindNoCategory | KindExhausted | KindAllReadToday
@@ -25,7 +25,7 @@ func (e *SelectError) Error() string {
 }
 
 const (
-	KindNoText       = "no-text"        // library has no NKJV text imported yet
+	KindNoText       = "no-text"        // library has no KJV text loaded
 	KindNoCategory   = "no-category"    // library knows no verses for the tag
 	KindExhausted    = "exhausted"      // every verse of the tag was read today
 	KindAllReadToday = "all-read-today" // no tag: everything readable was read today
@@ -37,7 +37,7 @@ var (
 	randSrc = rand.New(rand.NewSource(time.Now().UnixNano()))
 )
 
-// ReserveNext picks a random verse eligible for reading today: it has NKJV
+// ReserveNext picks a random verse eligible for reading today: it has KJV
 // text, matches the optional tag, has not been read on the current local
 // day, and is not already reserved by an in-flight request. The chosen
 // verse is reserved (with an expiry) so two near-simultaneous requests can

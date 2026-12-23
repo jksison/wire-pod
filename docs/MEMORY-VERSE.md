@@ -1,21 +1,25 @@
 # Memory Verse
 
-Voice feature: say **"memory verse"** and Vector reads a locally stored NKJV
-Bible verse that has not already been read today — optionally by category —
-and can recall the verses it read on a recent date.
+Voice feature: say **"memory verse"** and Vector reads a locally stored KJV
+(King James Version) Bible verse that has not already been read today —
+optionally by category — and can recall the verses it read on a recent date.
 
 Everything is local: no network access is required at selection or playback
 time.
 
 ## How it works
 
-- **Library** (`verseLibrary.json`): reference + NKJV text + tags + stable ID
+- **Library** (`verseLibrary.json`): reference + KJV text + tags + stable ID
   per verse. Seeded on first run with 250 starter references across ten
   categories (praise, love, hope, faith, salvation, prayer, peace, courage,
-  wisdom, service). **The seed contains no verse text** — NKJV wording is
-  copyrighted and is never generated, paraphrased, or substituted. You supply
-  an NKJV corpus file and import it (below). Until then, asking for a verse
-  gets a spoken hint that the text has not been imported yet.
+  wisdom, service), **each with its KJV text already filled in**. The KJV is
+  public domain; the seed text was fetched verbatim from eBible.org's
+  eng-kjv2006 via the Free Use Bible API (bible.helloao.org — see
+  `tools/fetch_kjv_text.py` for the reproducible fetch). Verse wording is
+  never generated, paraphrased, or substituted; additional or corrected text
+  enters the library only through corpus import (below). If a library ever
+  ends up without text (e.g. a hand-edited file), asking for a verse gets a
+  spoken hint that the text has not been imported yet.
 - **History** (`verseHistory.json`): one record per successful reading —
   verse ID plus a snapshot of the reference and text at read time (so recall
   stays accurate even if library entries are edited later), timestamp, and
@@ -61,12 +65,13 @@ time.
   LLM-facts commands, or reminders. Routing order in `ProcessTextAll`:
   reminders → memory verse → assistant → plugins/custom/builtin.
 
-## NKJV text import
+## KJV corpus import
 
-The library ships with references and tags but empty text. Import fills it.
-**Do not** paste verse wording from another translation — the importer
-rejects entries that declare a non-NKJV translation, and the feature is
-NKJV-only by design.
+The seed ships with text for all 250 starter references, so the feature works
+out of the box. Import is for **adding** verses or **correcting** existing
+ones. **Do not** paste verse wording from another translation — the importer
+rejects entries that declare a non-KJV translation, and the feature is KJV-only
+by design.
 
 ### Format
 
@@ -74,7 +79,7 @@ JSON, either a bare array or an object wrapper:
 
 ```json
 [
-  { "reference": "Psalm 119:114", "text": "Your word I have treasured forever." },
+  { "reference": "Psalm 119:114", "text": "Thou art my hiding place and my shield: I hope in thy word." },
   { "reference": "Romans 8:28", "text": "…", "tags": ["hope", "comfort"] }
 ]
 ```
@@ -82,7 +87,7 @@ JSON, either a bare array or an object wrapper:
 or
 
 ```json
-{ "translation": "NKJV", "verses": [ … ] }
+{ "translation": "KJV", "verses": [ … ] }
 ```
 
 Fields per entry:
@@ -90,10 +95,10 @@ Fields per entry:
 | Field | Required | Notes |
 | --- | --- | --- |
 | `reference` | yes | e.g. `"Psalm 119:114"`. Book aliases accepted (Psalms, Song of Solomon, I Samuel, …). Validated against the 66-book canon with chapter/verse sanity bounds. |
-| `text` | yes | NKJV wording. Empty → rejected. |
+| `text` | yes | KJV wording. Empty → rejected. |
 | `tags` | no | Lowercased, deduped. If omitted, the existing library entry's tags are kept; if there is nothing to keep, the entry is rejected ("empty tags"). |
 | `id` | no | Must equal the canonical ID (`book-chapter-verse`, e.g. `psalm-119-114`) or be omitted. Mismatched IDs are rejected so stable IDs stay stable. |
-| `translation` | no | If present, must be `NKJV`. A non-NKJV value at the top level refuses the whole import; per entry it rejects that entry. |
+| `translation` | no | If present, must be `KJV`. A non-KJV value at the top level refuses the whole import; per entry it rejects that entry. |
 
 If a corpus file is keyed differently (book/chapter/verse objects), convert
 it to this shape first — the import never guesses wording, only structure.
@@ -106,7 +111,7 @@ endpoints):
 
 ```bash
 curl -X POST -H "Content-Type: application/json" \
-     --data-binary @nkjv-verses.json \
+     --data-binary @kjv-verses.json \
      http://localhost:8080/api/import_memory_verses
 ```
 
@@ -120,10 +125,10 @@ The response is a JSON summary:
 - **Imported** — new verses added to the library.
 - **Updated** — existing library entries (the 250 seeded references match by
   canonical ID, so `Psalms …`/`Psalm …` spellings all resolve) whose text was
-  filled in; tags are unioned, never dropped. Re-importing the same file is
+  replaced; tags are unioned, never dropped. Re-importing the same file is
   idempotent.
 - **Rejected** — missing text, invalid reference, mismatched/explicit-bad ID,
-  duplicate reference within the batch, empty tags, non-NKJV translation.
+  duplicate reference within the batch, empty tags, non-KJV translation.
   Each rejection carries an index and reason; nothing is applied silently.
 
 The same summary is written to the server log (`MemoryVerse: import
@@ -164,7 +169,7 @@ while wire-pod is stopped:
   the user config dir for packaged builds).
 
 History is disposable by design (it only affects recall); the library is the
-precious file — back it up after importing your NKJV corpus.
+precious file — back it up after any corpus import or manual edit.
 
 ## Adding verses or tags
 
@@ -180,8 +185,11 @@ precious file — back it up after importing your NKJV corpus.
   rather than silent mismatches.
 - **Regenerate the starter seed**: `python3 tools/gen_verse_seed.py` rewrites
   `chipper/pkg/wirepod/memoryverse/seed/verses.seed.json` (250 references,
-  conservative secondary tags). The embedded seed only applies when the
-  library file is missing/empty; it never overwrites an existing library.
+  conservative secondary tags, empty text), then run
+  `python3 tools/fetch_kjv_text.py` to fill in the KJV text from
+  bible.helloao.org (chapters are cached under the system temp directory, so
+  reruns are offline). The embedded seed only applies when the library file
+  is missing/empty; it never overwrites an existing library.
 
 ## Tests
 
