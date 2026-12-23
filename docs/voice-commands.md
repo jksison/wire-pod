@@ -24,6 +24,29 @@ Set a countdown; Vector announces when it's up, once.
 - Timers appear in reminder listings as "timer at 3:45 pm".
 - A timer fires exactly once, then disappears — no repeat nagging.
 
+## 🍅 Pomodoro
+
+Focus sessions: 25 minutes of work, then a 5-minute break. Only fully
+completed focus blocks count toward the daily total.
+
+| Say | What happens |
+| --- | --- |
+| "Pomodoro start" / "continue pomodoro" / "resume pomodoro" | Starts a 25-minute focus session, or resumes a paused one |
+| "Pomodoro stop" / "pause pomodoro" / "end pomodoro" | Pauses the session, keeping the elapsed progress |
+| "Pomodoro report" / "pomodoro count" / just "pomodoro" | Today's completed count + yesterday's, plus current session status |
+
+- When a focus block finishes, Vector announces it ("Pomodoro complete. That's
+  3 for today.") and starts the 5-minute break automatically; when the break
+  ends he waits for "pomodoro start" before the next one.
+- Pausing mid-focus preserves progress — resuming continues where you left
+  off. Saying "pomodoro start" while a session is running reports the time
+  remaining instead of restarting it.
+- Counts reset on their own each day (stored per date in `pomodoro.json`,
+  next to `assistantMemory.json`; only today + yesterday are kept). A session
+  started before midnight still counts toward the day it started.
+- Sessions survive pod restarts: an in-progress block that runs out while
+  Vector was off is counted and settled into a break on the next command.
+
 ## ⏰ One-shot reminders & alarms
 
 | Say | What happens |
@@ -258,4 +281,4 @@ gets truncated, that number tells you whether Vector stopped sending audio
   transcription — extend the switches in `reminders.HandleText` /
   `assistant.HandleText` to add phrases.
 - Tests: `reminders_test.go`, `timers_test.go`, `recurring_test.go`,
-  `cancel_test.go`, `assistant_test.go`, `dst_test.go`.
+  `cancel_test.go`, `assistant_test.go`, `dst_test.go`, `pomodoro_test.go`.

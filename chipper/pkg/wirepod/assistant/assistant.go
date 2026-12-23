@@ -1,6 +1,7 @@
 // Package assistant handles extra voice commands beyond reminders:
-// fun phrases, robot status, go-to-charger, persistent memory for the LLM,
-// a good-morning routine, and camera-based vision via the configured LLM.
+// fun phrases, robot status, go-to-charger, a pomodoro timer, persistent
+// memory for the LLM, a good-morning routine, and camera-based vision via
+// the configured LLM.
 package assistant
 
 import (
@@ -42,6 +43,8 @@ func HandleText(esn, text string) bool {
 	case handleVolume(t, esn):
 		return true
 	case handleTime(t, esn):
+		return true
+	case handlePomodoro(t, esn):
 		return true
 	case handleHoliday(t, esn):
 		return true

@@ -38,6 +38,9 @@ var (
 	CustomIntentsPath string = "./customIntents.json"
 	RemindersPath     string = "./reminders.json"
 	MemoryPath        string = "./assistantMemory.json"
+	// Pomodoro feature (chipper/pkg/wirepod/assistant): daily completed-session
+	// counts and the active focus/break phase, persisted across restarts.
+	PomodoroPath string = "./pomodoro.json"
 	// Memory Verse feature (chipper/pkg/wirepod/memoryverse): verse library
 	// and reading history are separate files so history purging can never
 	// touch the library.
@@ -261,6 +264,7 @@ func Init() {
 		CustomIntentsPath = join(podDir, CustomIntentsPath)
 		RemindersPath = join(podDir, RemindersPath)
 		MemoryPath = join(podDir, MemoryPath)
+		PomodoroPath = join(podDir, PomodoroPath)
 		VerseLibraryPath = join(podDir, VerseLibraryPath)
 		VerseHistoryPath = join(podDir, VerseHistoryPath)
 		SpeechRatePath = join(podDir, SpeechRatePath)

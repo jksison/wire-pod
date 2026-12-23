@@ -90,6 +90,25 @@
       </div>
 
       <div class="cmd-section">
+        <h2><i class="fa-solid fa-stopwatch"></i> Pomodoro</h2>
+        <p class="desc">Focus sessions: 25 minutes of work, then a 5-minute break. Only fully completed focus blocks count toward the daily total, which resets on its own each day (today + yesterday are kept in <code>pomodoro.json</code>).</p>
+        <table class="cmd-table">
+          <tr>
+            <td class="phrase"><code>"Pomodoro start"</code> / <code>"continue pomodoro"</code> / <code>"resume pomodoro"</code></td>
+            <td>Starts a 25-minute focus session, or resumes a paused one</td>
+          </tr>
+          <tr>
+            <td class="phrase"><code>"Pomodoro stop"</code> / <code>"pause pomodoro"</code> / <code>"end pomodoro"</code></td>
+            <td>Pauses the session, keeping the elapsed progress</td>
+          </tr>
+          <tr>
+            <td class="phrase"><code>"Pomodoro report"</code> / <code>"pomodoro count"</code> / just <code>"pomodoro"</code></td>
+            <td class="example">"You've completed 3 pomodoros today, and 7 yesterday."</td>
+          </tr>
+        </table>
+      </div>
+
+      <div class="cmd-section">
         <h2><i class="fa-solid fa-bell"></i> Reminders &amp; Alarms</h2>
         <p class="desc">One-shot reminders and alarms. Unacknowledged one-shots repeat every 5 minutes for up to 1 hour. Cancellations are selective: they must name a target — bulk wipes were removed as unsafe.</p>
         <table class="cmd-table">
