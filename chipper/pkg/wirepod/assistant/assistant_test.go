@@ -84,7 +84,7 @@ func TestMemoryRoundTrip(t *testing.T) {
 
 func TestGoodMorningIsHandled(t *testing.T) {
 	spoken := captureSpeak(t)
-	WeatherFn = func(loc string) (string, string) {
+	WeatherFn = func(loc string, units string) (string, string) {
 		return "It's cloudy and 4 degrees", "outside"
 	}
 	t.Cleanup(func() { WeatherFn = nil })

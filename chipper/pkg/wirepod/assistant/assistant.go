@@ -13,8 +13,9 @@ import (
 var Speak func(esn, text string) error
 
 // WeatherFn is assigned by the ttr package to summarize weather for a location.
+// units is the robot's preferred temperature unit ("F" or "C", possibly empty).
 // Returns ("", "") on failure.
-var WeatherFn func(location string) (string, string)
+var WeatherFn func(location string, units string) (string, string)
 
 func speak(esn, text string) {
 	logger.Println("Assistant: speaking to " + esn + ": " + text)

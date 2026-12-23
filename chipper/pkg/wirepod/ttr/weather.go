@@ -568,7 +568,8 @@ func weatherParser(speechText string, botLocation string, botUnits string) (stri
 // summarizeWeather adapts the weather pipeline for the assistant package's
 // good-morning routine (assigned to assistant.WeatherFn in LoadPlugins).
 // Returns a short spoken summary and a trailing detail, or "","" on failure.
-func summarizeWeather(location string) (wx, detail string) {
+// units is the robot's preferred temperature unit ("F"/"C", possibly empty).
+func summarizeWeather(location string, units string) (wx, detail string) {
 	defer func() {
 		// getWeather panics on HTTP errors; never let that kill the routine
 		if r := recover(); r != nil {
@@ -579,11 +580,20 @@ func summarizeWeather(location string) (wx, detail string) {
 	if !vars.Config().Weather.Enable {
 		return "", ""
 	}
-	condition, _, localDatetime, speakableLocation, temperature, _ := weatherParser("what's the weather", location, "")
+	condition, _, localDatetime, speakableLocation, temperature, temperatureUnit := weatherParser("what's the weather", location, units)
 	if localDatetime == "test" || condition == "" || temperature == "" {
 		return "", ""
 	}
-	wx = fmt.Sprintf("It's %s and %s degrees", condition, temperature)
+	// Always name the unit: a bare "42 degrees" is ambiguous, and the pod
+	// config defaults to Fahrenheit even on Celsius-configured robots.
+	unitWord := ""
+	switch temperatureUnit {
+	case "F":
+		unitWord = " Fahrenheit"
+	case "C":
+		unitWord = " Celsius"
+	}
+	wx = fmt.Sprintf("It's %s and %s degrees%s", condition, temperature, unitWord)
 	if speakableLocation != "" && !strings.EqualFold(speakableLocation, location) {
 		detail = "outside in " + speakableLocation
 	} else {

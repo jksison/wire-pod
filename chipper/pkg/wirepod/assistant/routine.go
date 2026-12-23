@@ -9,10 +9,14 @@ import (
 )
 
 func goodMorning(esn string) {
-	parts := []string{"Good morning! It's " + time.Now().Format("3:04 pm") + "."}
+	now := time.Now()
+	parts := []string{"Good morning! It's " + dateLabel(now) + " at " + now.Format("3:04 pm") + "."}
+	if dst, ok := dstAnnouncement(now); ok {
+		parts = append(parts, dst)
+	}
 
 	if loc := robotLocation(esn); loc != "" && WeatherFn != nil {
-		if wx, detail := WeatherFn(loc); wx != "" {
+		if wx, detail := WeatherFn(loc, robotUnits(esn)); wx != "" {
 			parts = append(parts, wx+" "+detail+".")
 		}
 	}
@@ -28,6 +32,27 @@ func joinParts(parts []string) string {
 		out += " " + p
 	}
 	return out
+}
+
+// robotUnits returns the robot's preferred temperature unit ("F" or "C")
+// from its jdoc settings, or "" if unknown. Without this, weather summaries
+// fall back to the pod config unit (Fahrenheit by default), which conflicts
+// with robots set to Celsius.
+func robotUnits(esn string) string {
+	jdoc, exists := vars.GetJdoc("vic:"+esn, "vic.RobotSettings")
+	if !exists {
+		return ""
+	}
+	var settings struct {
+		TempIsFahrenheit bool `json:"temp_is_fahrenheit"`
+	}
+	if err := json.Unmarshal([]byte(jdoc.JsonDoc), &settings); err != nil {
+		return ""
+	}
+	if settings.TempIsFahrenheit {
+		return "F"
+	}
+	return "C"
 }
 
 func robotLocation(esn string) string {
