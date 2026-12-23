@@ -260,6 +260,7 @@ function checkKG() {
     "customAIInput",
     "intentGraphInput",
     "openAIInput",
+    "monicaInput",
     "saveChatInput",
     "llmCommandInput",
     "openAIVoiceForEnglishInput",
@@ -277,6 +278,11 @@ function checkKG() {
       getE("saveChatInput").style.display = "block";
       getE("llmCommandInput").style.display = "block";
       getE("openAIVoiceForEnglishInput").style.display = "block";
+    } else if (provider === "monica") {
+      getE("intentGraphInput").style.display = "block";
+      getE("monicaInput").style.display = "block";
+      getE("saveChatInput").style.display = "block";
+      getE("llmCommandInput").style.display = "block";
     } else if (provider === "together") {
       getE("intentGraphInput").style.display = "block";
       getE("togetherInput").style.display = "block";
@@ -310,12 +316,20 @@ function sendKGAPIKey() {
   };
   if (provider === "openai") {
     data.key = getE("openaiKey").value;
+    data.model = getE("openaiModel").value;
     data.openai_prompt = getE("openAIPrompt").value;
     data.intentgraph = getE("intentyes").checked
     data.save_chat = getE("saveChatYes").checked
     data.commands_enable = getE("commandYes").checked
     data.openai_voice = getE("openaiVoice").value
     data.openai_voice_with_english = getE("voiceEnglishYes").checked
+  } else if (provider === "monica") {
+    data.key = getE("monicaKey").value;
+    data.model = getE("monicaModel").value;
+    data.openai_prompt = getE("monicaAIPrompt").value;
+    data.intentgraph = getE("intentyes").checked;
+    data.save_chat = getE("saveChatYes").checked;
+    data.commands_enable = getE("commandYes").checked;
   } else if (provider === "custom") {
     data.key = getE("customKey").value;
     data.model = getE("customModel").value;
@@ -370,12 +384,20 @@ function updateKGAPI() {
       getE("kgProvider").value = data.provider;
       if (data.provider === "openai") {
         getE("openaiKey").value = data.key;
+        getE("openaiModel").value = data.model;
         getE("openAIPrompt").value = data.openai_prompt;
         getE("openaiVoice").value = data.openai_voice;
         getE("commandYes").checked = data.commands_enable
         getE("intentyes").checked = data.intentgraph
         getE("saveChatYes").checked = data.save_chat
         getE("voiceEnglishYes").checked = data.openai_voice_with_english
+      } else if (data.provider === "monica") {
+        getE("monicaKey").value = data.key;
+        getE("monicaModel").value = data.model;
+        getE("monicaAIPrompt").value = data.openai_prompt;
+        getE("commandYes").checked = data.commands_enable
+        getE("intentyes").checked = data.intentgraph
+        getE("saveChatYes").checked = data.save_chat
       } else if (data.provider === "together") {
         getE("togetherKey").value = data.key;
         getE("togetherModel").value = data.model;

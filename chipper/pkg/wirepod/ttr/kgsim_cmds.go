@@ -476,6 +476,10 @@ func DoGetImage(msgs []openai.ChatCompletionMessage, param string, robot *vector
 		c = openai.NewClientWithConfig(conf)
 	case "openai":
 		c = openai.NewClient(vars.Config().Knowledge.Key)
+	case "monica":
+		conf := openai.DefaultConfig(vars.Config().Knowledge.Key)
+		conf.BaseURL = "https://openapi.monica.im/v1"
+		c = openai.NewClientWithConfig(conf)
 	case "custom":
 		conf := openai.DefaultConfig(vars.Config().Knowledge.Key)
 		conf.BaseURL = vars.Config().Knowledge.Endpoint

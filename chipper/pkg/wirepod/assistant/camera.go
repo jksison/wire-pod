@@ -77,6 +77,10 @@ func llmClient() (*openai.Client, string) {
 		client = openai.NewClientWithConfig(conf)
 	case "openai":
 		client = openai.NewClient(cfg.Key)
+	case "monica":
+		conf := openai.DefaultConfig(cfg.Key)
+		conf.BaseURL = "https://openapi.monica.im/v1"
+		client = openai.NewClientWithConfig(conf)
 	default:
 		return nil, ""
 	}

@@ -244,6 +244,16 @@ func StreamingKGSim(req interface{}, esn string, transcribedText string, isKG bo
 		c = openai.NewClientWithConfig(conf)
 	case "openai":
 		c = openai.NewClient(vars.Config().Knowledge.Key)
+	case "monica":
+		if vars.Config().Knowledge.Model == "" {
+			vars.UpdateConfig(func(c *vars.APIConfig) {
+				c.Knowledge.Model = "gemini-2.5-flash"
+			})
+			vars.WriteConfigToDisk()
+		}
+		conf := openai.DefaultConfig(vars.Config().Knowledge.Key)
+		conf.BaseURL = "https://openapi.monica.im/v1"
+		c = openai.NewClientWithConfig(conf)
 	}
 	speakReady := make(chan string)
 	successIntent := make(chan bool)
