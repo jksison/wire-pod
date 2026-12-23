@@ -32,13 +32,22 @@ Set a countdown; Vector announces when it's up, once.
 | "Remind me to call Mom at 7" | Time-based reminder |
 | "Wake me up at 6:30 am" | Alarm ("Wake up! It's 6:30 am.") |
 | "What are my reminders?" | Reads out everything pending |
-| "Thanks" / "Got it" | Cancels pending one-shot reminders |
-| "Cancel my reminders" | Explicitly cancels everything, including recurring alarms |
+| "Cancel the reminder about the dentist" | Cancels by message content; other reminders are untouched |
+| "Cancel my 7 o'clock alarm" / "cancel the timer at 7:23 pm" | Cancels by fire time |
 
 - Times understood: "in N minutes/hours", "in an hour", "at H[:MM] [am|pm]",
-  "tomorrow (at N)".
+  "tomorrow (at N)", "noon", "midnight", bare "7 o'clock"/"7am"/"7:23".
 - Unacknowledged one-shots repeat every 5 minutes for up to 30 minutes,
   then give up.
+
+### Selective cancellation only
+
+Cancellations must name a target — message content ("about …"), fire time,
+and/or recurrence — and all given targets must match. Bulk phrases like
+"cancel my reminders" and casual acknowledgments like "thanks"/"got it"
+**no longer cancel anything**: they were unsafe (one stray phrase wiped
+unrelated reminders). With no target, Vector asks for one; if nothing matches,
+nothing is removed.
 
 ## 🔁 Recurring alarms
 
@@ -51,8 +60,9 @@ The deferred v1 feature — alarms that keep going.
 | "Alarm every Saturday at 9" / "every Monday at 8 pm" | Single-day-of-week alarm |
 | "Wake me up every weekend at 10" | Sat + Sun alarm |
 
-- Recurring alarms never give up and are never cancelled by a casual
-  "thanks" — only "cancel my reminders" (or the same via the web UI) removes them.
+- Recurring alarms never give up and survive every casual remark — only a
+  targeted cancel ("cancel my weekday alarm", "cancel the daily alarm") or an
+  exact-time match removes them.
 - Occurrences missed while Vector was powered off are silently rescheduled;
   he won't announce a stale 7 am alarm at 3 pm.
 
@@ -60,10 +70,19 @@ The deferred v1 feature — alarms that keep going.
 
 | Say | What happens |
 | --- | --- |
-| "Good morning" | Spoken bundle: current time + today's weather (if configured) + a summary of pending reminders |
+| "Good morning" | Spoken bundle: today's date and time + a time-change warning when daylight saving is within 7 days + today's weather in the robot's temperature unit (if configured) + a summary of pending reminders |
 
-Example: *"Good morning! It's 7:02 am. It's cloudy and 4 degrees outside in
-Toronto. You have no reminders."*
+Example: *"Good morning! It's Wednesday, December 23, 2026 at 7:02 am. In 5
+days, daylight saving time begins and clocks go forward one hour. It's cloudy
+and 4 degrees Celsius outside in Toronto. You have no reminders."*
+
+- The weather follows the robot's own temperature setting (Vector app →
+  `temp_is_fahrenheit`), and the unit is always spoken — a bare "42 degrees"
+  can never be misread as Celsius again.
+- The DST warning is computed from the system timezone's real tzdata, so it
+  works for any region observing daylight saving (Ontario: clocks forward the
+  second Sunday of March, back the first Sunday of November). It stays quiet
+  more than 7 days out and says "Today"/"Tomorrow" for the final two.
 
 ## 👀 Camera vision
 
@@ -201,11 +220,13 @@ gets truncated, that number tells you whether Vector stopped sending audio
   result; leave it off.
 
 - Reminders/timers/alarms: `chipper/pkg/wirepod/reminders/` (scheduler in
-  `reminders.go`, speech parsing in `parser.go`).
-- Everything else: `chipper/pkg/wirepod/assistant/`, wired into the voice
+  `reminders.go`, speech parsing in `parser.go`, selective-cancellation
+  matching in `cancel.go`).
+- Everything else: `chipper/pkg/wirepod/assistant/` (including the DST
+  countdown in `dst.go`), wired into the voice
   pipeline via `ttr.ProcessTextAll` and hooked up in `ttr.LoadPlugins`.
 - Phrase matching is exact-prefix/contains on lowercased, de-punctuated
   transcription — extend the switches in `reminders.HandleText` /
   `assistant.HandleText` to add phrases.
 - Tests: `reminders_test.go`, `timers_test.go`, `recurring_test.go`,
-  `assistant_test.go`.
+  `cancel_test.go`, `assistant_test.go`, `dst_test.go`.

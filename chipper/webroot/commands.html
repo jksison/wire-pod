@@ -91,7 +91,7 @@
 
       <div class="cmd-section">
         <h2><i class="fa-solid fa-bell"></i> Reminders &amp; Alarms</h2>
-        <p class="desc">One-shot reminders and alarms. Unacknowledged one-shots repeat every 5 minutes for up to 30 minutes.</p>
+        <p class="desc">One-shot reminders and alarms. Unacknowledged one-shots repeat every 5 minutes for up to 30 minutes. Cancellations are selective: they must name a target — bulk wipes were removed as unsafe.</p>
         <table class="cmd-table">
           <tr>
             <td class="phrase"><code>"Remind me to take my meds in 20 minutes"</code></td>
@@ -110,19 +110,19 @@
             <td>Reads out everything pending</td>
           </tr>
           <tr>
-            <td class="phrase"><code>"Thanks"</code> / <code>"Got it"</code></td>
-            <td>Cancels pending one-shot reminders</td>
+            <td class="phrase"><code>"Cancel the reminder about the dentist"</code></td>
+            <td>Cancels by message content — other reminders are untouched</td>
           </tr>
           <tr>
-            <td class="phrase"><code>"Cancel my reminders"</code></td>
-            <td>Explicitly cancels everything, including recurring alarms</td>
+            <td class="phrase"><code>"Cancel my 7 o'clock alarm"</code> / <code>"cancel the timer at 7:23"</code></td>
+            <td>Cancels by fire time ("noon"/"midnight" understood too)</td>
           </tr>
         </table>
       </div>
 
       <div class="cmd-section">
         <h2><i class="fa-solid fa-repeat"></i> Recurring Alarms</h2>
-        <p class="desc">Alarms that keep going. They never give up, survive casual "thanks", and quietly skip occurrences missed while Vector was off.</p>
+        <p class="desc">Alarms that keep going. They never give up, survive every casual remark, and quietly skip occurrences missed while Vector was off. Cancel one with "cancel my weekday alarm" or by its exact time.</p>
         <table class="cmd-table">
           <tr>
             <td class="phrase"><code>"Wake me up every weekday at 7"</code></td>
@@ -145,11 +145,11 @@
 
       <div class="cmd-section">
         <h2><i class="fa-solid fa-sun"></i> Good Morning Routine</h2>
-        <p class="desc">One phrase, everything you need to know.</p>
+        <p class="desc">One phrase, everything you need to know: the date, a time-change warning when daylight saving is within 7 days, the weather in your robot's temperature unit, and pending reminders.</p>
         <table class="cmd-table">
           <tr>
             <td class="phrase"><code>"Good morning"</code></td>
-            <td class="example">"Good morning! It's 7:02 am. It's cloudy and 4 degrees outside. You have no reminders."</td>
+            <td class="example">"Good morning! It's Wednesday, December 23, 2026 at 7:02 am. In 5 days, daylight saving time begins and clocks go forward one hour. It's cloudy and 4 degrees Celsius outside in Toronto. You have no reminders."</td>
           </tr>
         </table>
       </div>
