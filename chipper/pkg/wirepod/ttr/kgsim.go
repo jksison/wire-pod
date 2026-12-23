@@ -138,6 +138,12 @@ func CreateAIReq(transcribedText, esn string, gpt3tryagain, isKG bool) openai.Ch
 		smsg.Content += "\nHere are things the user has asked you to remember:\n" + facts
 	}
 
+	// anchor the model to the current date/time so it can answer questions
+	// like "what's the date next Monday?" or "is December 25 a Friday?"
+	smsg.Content += "\n\nThe current date and time is: " +
+		time.Now().Format("Monday, January 2, 2006 at 3:04 PM MST") +
+		". Use this as today's date for any questions about dates, days of the week, or upcoming events."
+
 	nChat = append(nChat, smsg)
 	if vars.Config().Knowledge.SaveChat {
 		rchat := vars.GetRememberedChat(esn)

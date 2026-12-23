@@ -40,6 +40,10 @@ func HandleText(esn, text string) bool {
 		return true
 	case handleVolume(t, esn):
 		return true
+	case handleTime(t, esn):
+		return true
+	case handleHoliday(t, esn):
+		return true
 	case handleChitchat(t, esn):
 		return true
 	case handleNews(t, esn):

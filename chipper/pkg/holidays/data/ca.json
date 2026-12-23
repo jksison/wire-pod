@@ -1,0 +1,5 @@
+{
+  "country": "CA",
+  "_comment": "Declared Canadian holidays that cannot be derived from rules. Federal statutory holidays are rule-computed in rules_ca.go. Add provincial holidays (e.g. Saint-Jean-Baptiste Day for Quebec, Heritage Day for Alberta) or family-day variants here as {\"name\": \"...\", \"date\": \"YYYY-MM-DD\", \"type\": \"regular|special\"}.",
+  "holidays": []
+}

@@ -1,0 +1,5 @@
+{
+  "country": "PH",
+  "_comment": "Declared Philippine holidays that cannot be derived from rules. Current scope is regular non-working holidays only, and all of those are rule-computed in rules_ph.go, so this file is intentionally empty. Special (non-working) and additional-special days (Ninoy Aquino Day, All Saints' / All Souls, Immaculate Conception, Christmas Eve, New Year's Eve, Black Saturday, Chinese New Year) are out of scope but could be added here as {\"name\": \"...\", \"date\": \"YYYY-MM-DD\", \"type\": \"special\"} should the scope change.",
+  "holidays": []
+}

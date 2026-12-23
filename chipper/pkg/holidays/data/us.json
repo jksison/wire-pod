@@ -1,0 +1,5 @@
+{
+  "country": "US",
+  "_comment": "Declared US holidays that cannot be derived from rules. All US federal holidays are rule-computed in rules_us.go, so this file is normally empty. Add local/state/observance variants here as {\"name\": \"...\", \"date\": \"YYYY-MM-DD\", \"type\": \"regular|special\"}.",
+  "holidays": []
+}
