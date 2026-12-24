@@ -781,6 +781,7 @@ func BeginServer() {
 	http.HandleFunc("/ok:80", connCheck)
 	http.HandleFunc("/ok", connCheck)
 	InitJdocsPinger()
+	InitConnectionWatchdog()
 	// camstream
 	http.HandleFunc("/cam-stream", camStreamHandler)
 	logger.Println("Starting SDK app")
