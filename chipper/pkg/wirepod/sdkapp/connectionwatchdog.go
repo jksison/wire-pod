@@ -30,7 +30,8 @@ const (
 	watchdogStaleAfter = 60 * time.Second
 	// Timeout for the active probe RPC.
 	watchdogProbeTimeout = 10 * time.Second
-	// Cap on recovery retry backoff (failures back off 30s, 60s, 120s, 240s, then cap).
+	// Cap on recovery retry backoff (successive failures wait 60s, 120s, 240s,
+	// then cap at 5 minutes).
 	watchdogMaxBackoff = 5 * time.Minute
 )
 
@@ -93,7 +94,9 @@ func defaultWatchdogProbe(esn string) error {
 // recorded address; botconn.Get then sees changed info and transparently
 // re-dials the cached connection. The dedup key is unique per attempt so the
 // watchdog's own retries are never blocked by RunMDNS's once-per-IP list;
-// the sweep backoff bounds how often this runs.
+// the sweep backoff bounds how often this runs. (Known minor cost: RunMDNS's
+// mdnsAlreadyRun dedup slice grows one entry per failed recovery — bounded by
+// the 5-minute backoff cap and cleared on process restart; revisit for fleets.)
 func defaultWatchdogRecover(esn string) {
 	RunMDNS(fmt.Sprintf("watchdog-%s-%d", esn, time.Now().UnixNano()))
 }

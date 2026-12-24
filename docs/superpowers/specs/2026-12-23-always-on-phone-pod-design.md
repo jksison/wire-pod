@@ -1,7 +1,7 @@
 # Always-on phone pod (WirePod APK) — architecture review & design
 
 Date: 2026-12-23
-Status: **awaiting human-partner approval** (architect review; developer implementation follows)
+Status: **approved by human partner (in conversation); implemented; post-implementation review folded in**
 Scope: `WirePod/android/*` (app, packaging) + `wire-pod/chipper` (connection watchdog)
 
 ## Intent & why
@@ -213,3 +213,28 @@ S1 is a ~30-minute device experiment, sequenced first in the plan.
 - Q3 Overnight validation (V7) required before publisher retirement?
   **Recommend: yes.**
 - Q4 Notification copy/importance as proposed ("WirePod pod running", low)?
+
+## Review addendum (post-implementation, 2026-12-23)
+
+Architect + code review of the implementation found and fixed:
+
+- **Multidex crash on API < 21**: the manifest-declared `StartupProvider` lives
+  in `classes2.dex`, which ART only loads on API 21+; on older devices the
+  provider would `ClassNotFoundException` at process start and crash-loop the
+  app. minSdk bumped 15 → 21 via apktool.yml in the injection step (verified:
+  `apktool b` writes `<uses-sdk>` from the yml).
+- **Exit button vs START_STICKY**: a voluntary `os.Exit(0)` would let the system
+  recreate the sticky service and the provider re-anchor the process — without
+  an activity the Go runtime never comes back, leaving a zombie process and a
+  lying "pod running" notification. The Exit button is repurposed to **Stop pod**
+  (`StopServer()`: chipper + mDNS down; config web server and keep-alive stay
+  up; **Restart** resumes). Force-stop remains the full off-switch. This avoids
+  a JNI bridge or an off-flag state machine.
+- Lifecycle flags are `atomic.Bool` (lifecycle goroutine vs UI handlers race);
+  the Restart button stays enabled while starting/running (fixes a Wi-Fi-stuck
+  dead UI where the button was disabled with no escape); provider/receiver wrap
+  service starts in try/catch so keep-alive failures can never crash the app.
+- Watchdog: backoff comment corrected to match code (60s → 5min cap); RunMDNS
+  dedup-slice growth documented as a bounded, known cost.
+
+Spike S1 (boot → activity launch on One UI/Android 10): **pending device test**.
