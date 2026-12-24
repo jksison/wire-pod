@@ -39,7 +39,13 @@ var (
 	chipperDone    chan struct{}
 )
 
+// serveOk answers the robot's conn check on the TLS listener (8084 for 2.0.1
+// firmware). Marking presence here mirrors connCheck in wirepod/sdkapp: that
+// one is registered on the port 80 mux, which StartSDKApp skips on android/ios,
+// so without this a phone-hosted pod never records that its robot is alive and
+// the home page's "active" chip stays unreachable forever.
 func serveOk(w http.ResponseWriter, r *http.Request) {
+	vars.MarkBotSeenByIP(vars.HostOnly(r.RemoteAddr))
 	fmt.Fprintf(w, "ok")
 }
 

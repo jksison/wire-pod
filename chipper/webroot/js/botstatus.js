@@ -148,23 +148,38 @@ async function copyText(text) {
   return ok;
 }
 
-// icon-only button for the bot menu
+// icon-only button for the bot menu. These drive the robot, so they are
+// disabled while the chip is inactive.
 function makeMenuAction(className, title, icon, onAction) {
+  return makeMenuButton("botMenuAction", className, title, icon, true, onAction);
+}
+
+// baseClass keeps navigation out of the .botMenuAction dimming rule: settings and
+// the control page both load without a live connection, and several settings
+// sections (name, locale, time zone) are pod-local state that never touches the
+// robot, so they must stay fully styled when the bot is asleep.
+function makeMenuButton(baseClass, className, title, icon, needsBot, onAction) {
   const btn = document.createElement("div");
-  btn.className = "botMenuAction " + className;
+  btn.className = baseClass + " " + className;
   btn.title = title;
   btn.innerHTML = '<i class="fa-solid ' + icon + '"></i>';
   btn.onclick = function(e) {
     e.stopPropagation();
     // actions need a reachable bot. the chip's "active" class is kept up to date by updateBotChip
-    const chip = btn.closest(".botChip");
-    if (chip && !chip.classList.contains("active")) {
-      return;
+    if (needsBot) {
+      const chip = btn.closest(".botChip");
+      if (chip && !chip.classList.contains("active")) {
+        return;
+      }
     }
     closeBotMenus();
     onAction();
   };
   return btn;
+}
+
+function botSerialParam(esn) {
+  return "?serial=" + encodeURIComponent(esn);
 }
 
 // same call as sendForm('/api-sdk/cloud_intent?intent=...') on the settings page,
@@ -236,6 +251,20 @@ function makeBotChip(bot) {
   const divider = document.createElement("div");
   divider.className = "botMenuDivider";
   menuButtons.appendChild(divider);
+
+  // navigation, deliberately not gated on "active": a bot that is asleep or off
+  // its charger still has settings worth editing, and the chip's own click
+  // target already dead-ends when presence goes stale.
+  menuButtons.appendChild(makeMenuButton("botNavBtn", "botSettingsBtn", "Open settings", "fa-gear", false, function() {
+    window.location.href = "/sdkapp/settings.html" + botSerialParam(bot.esn);
+  }));
+  menuButtons.appendChild(makeMenuButton("botNavBtn", "botControlBtn", "Vector control", "fa-gamepad", false, function() {
+    window.location.href = "/sdkapp/control.html" + botSerialParam(bot.esn);
+  }));
+
+  const navDivider = document.createElement("div");
+  navDivider.className = "botMenuDivider";
+  menuButtons.appendChild(navDivider);
 
   // works whether or not the bot is active (it only copies what wire-pod already knows)
   const botInfoBtn = document.createElement("div");

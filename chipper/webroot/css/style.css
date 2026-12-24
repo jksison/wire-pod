@@ -437,6 +437,7 @@ input[type='radio']:disabled:after {
 }
 
 .botMenuAction,
+.botNavBtn,
 .botInfoBtn,
 .botDeleteBtn {
   display: flex;
@@ -449,16 +450,19 @@ input[type='radio']:disabled:after {
 }
 
 .botMenuAction,
+.botNavBtn,
 .botInfoBtn {
   color: var(--text-color);
 }
 
 .botMenuAction:hover,
+.botNavBtn:hover,
 .botInfoBtn:hover {
   background: rgba(255, 255, 255, 0.12);
 }
 
-/* bot isn't active: actions are disabled, delete still works */
+/* bot isn't active: robot actions are disabled, but navigation, the info
+   button and delete keep working (none of them need a live connection) */
 .botChip:not(.active) .botMenuAction {
   opacity: 0.35;
   cursor: default;
