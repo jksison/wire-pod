@@ -175,8 +175,8 @@ ships pre-filled with 250 public-domain KJV verses. See
 | "Speak slower" / "Slow down" | Speaking speed step up |
 | "Speak normally" | Reset to default speed |
 
-- Steps of 0.15, clamped to a scalar range of 0.5–2.0; persisted in
-  `speechRate.json` across reboots.
+- Steps of 0.15, clamped to a scalar range of 0.5–2.0; default is 1.3, and
+  the setting persists in `speechRate.json` across reboots.
 - Applies to all spoken output (LLM replies, reminders, confirmations);
   expressive flourishes scale relative to your setting.
 - Web UI equivalent: **Speech Speed** section on the control page, or

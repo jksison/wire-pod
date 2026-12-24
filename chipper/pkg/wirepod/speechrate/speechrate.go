@@ -15,7 +15,7 @@ import (
 const (
 	Min     = 0.5
 	Max     = 2.0
-	Default = 1.0
+	Default = 1.3
 	Step    = 0.15
 )
 
