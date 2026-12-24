@@ -271,7 +271,14 @@ func Init() {
 		BotConfigsPath = join(podDir, BotConfigsPath)
 		BotInfoPath = JdocsDir + "/" + BotInfoName
 		VoskModelPath = join(podDir, "./vosk/models/")
-		WhisperModelPath = join(filepath.Dir(appDir), "/../Frameworks/chipper/whisper.cpp/models/") // macos
+		if runtime.GOOS == "android" {
+			// On Android the whisper model is provisioned on-device (adb push,
+			// M1) into the pod dir rather than embedded in the APK.
+			WhisperModelPath = join(podDir, "./whisper/models/")
+		} else {
+			WhisperModelPath = join(filepath.Dir(appDir), "/../Frameworks/chipper/whisper.cpp/models/") // macos
+		}
+		os.MkdirAll(WhisperModelPath, 0755)
 		ApiConfigPath = join(podDir, ApiConfigPath)
 		CertPath = join(podDir, "./certs/cert.crt")
 		KeyPath = join(podDir, "./certs/cert.key")

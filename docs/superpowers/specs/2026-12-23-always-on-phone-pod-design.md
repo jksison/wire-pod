@@ -63,9 +63,12 @@ Functional:
   → Go auto-start; see Spike S1).
 - F3 wire-pod server starts automatically at process launch when setup is
   complete; otherwise the 8080 web UI comes up for headless setup.
-- F4 Start button → Restart button (re-init STT incl. grammar change +
-  `initwirepod.RestartServer()`).
-- F5 Grammar toggle persisted across launches (applied at vosk Init time).
+- F4 Start button → Restart button (re-init STT + `initwirepod.RestartServer()`).
+- F5 ~~Grammar toggle persisted across launches (applied at vosk Init time).~~
+  **Superseded:** Android STT later moved to whisper.cpp (`base`), which has no
+  grammar toggle; the toggle and its persistence were removed. See
+  `WirePod/android/docs/whisper-android-plan.md`. (F4's Restart still re-inits
+  STT via `processreqs.ReloadVosk()`, which handles whisper.cpp too.)
 - F6 mDNS advertisement continuous for as long as the server runs (already
   true via PostmDNS loop; F1/F2 make it continuous in practice).
 - F7 Connection watchdog: when Vector's conn-checks go stale, actively probe,

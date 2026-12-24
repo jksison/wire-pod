@@ -130,7 +130,11 @@ func BeginWirepodSpecific(sttInitFunc func() error, sttHandlerFunc interface{}, 
 func StartFromProgramInit(sttInitFunc func() error, sttHandlerFunc interface{}, voiceProcessorName string) {
 	if runtime.GOOS == "android" || runtime.GOOS == "ios" {
 		os.Setenv("DEBUG_LOGGING", "true")
-		os.Setenv("STT_SERVICE", "vosk")
+		// Default to whisper.cpp on mobile, but honor an explicit STT_SERVICE
+		// already set by the caller (e.g. the Android launcher).
+		if os.Getenv("STT_SERVICE") == "" {
+			os.Setenv("STT_SERVICE", "whisper.cpp")
+		}
 	}
 	err := BeginWirepodSpecific(sttInitFunc, sttHandlerFunc, voiceProcessorName)
 	if err != nil {
