@@ -1,7 +1,7 @@
 // Package sttvocab builds the initial prompt used to bias speech
 // transcription toward wire-pod's domain vocabulary. Whisper occasionally
 // mangles words that are rare in its training data or specific to this
-// setup ("timer", "reminder"); seeding the decoder with a short list of
+// setup ("pomodoro", "reminder"); seeding the decoder with a short list of
 // expected terms measurably improves recognition of custom feature
 // phrases. The list is kept deliberately small and factual — long prompts
 // increase hallucination risk on silence.
@@ -13,16 +13,46 @@ import "strings"
 // hallucination fuel.
 const MaxPromptRunes = 200
 
-// coreTerms are wire-pod feature words that are worth biasing for on every
+// coreTerms are the wire-pod feature words worth biasing for on every
 // transcription, regardless of user configuration.
+//
+// Order matters and is load-bearing: BiasPrompt emits terms in this order
+// and stops at MaxPromptRunes, so a term added at the end can silently push
+// an earlier one out of the prompt. Keep the words whisper most often
+// mangles first — a multi-syllable or uncommon word ("pomodoro") is worth
+// far more than a common one ("weather"), which the decoder finds on its own.
+//
+// Only add a term if some handler actually matches on it, and prefer the
+// rarest keyword of a phrase over the whole phrase: biasing helps per-word,
+// so "pomodoro" costs 9 runes while "pomodoro start" would cost 16.
 var coreTerms = []string{
-	"timer",
+	// pomodoro timer (assistant/pomodoro.go) — the word whisper most often drops
+	"pomodoro",
+	// memory verses (memoryverse) — "verse" plus the category tags a user
+	// is most likely to name; the other tags are common enough words
+	"verse",
+	"praise",
+	"salvation",
+	"courage",
+	// reminders/alarms (reminders). There is no snooze command — the
+	// recurring-alarms feature was deferred — so "snooze" is deliberately
+	// absent: biasing for an unsupported phrase invites hallucinations.
 	"reminder",
 	"alarm",
 	"wake me",
-	"good morning",
+	// timers and general scheduling
+	"timer",
 	"cancel",
-	"snooze",
+	// volume control (assistant/volume.go) — "louder"/"quieter" as one word
+	"volume",
+	"louder",
+	"quieter",
+	// good-morning routine (assistant/routine.go)
+	"good morning",
+	// holiday and date questions (assistant/holiday.go, time.go)
+	"holiday",
+	"Juneteenth",
+	// weather (assistant/news.go via WeatherFn)
 	"weather",
 }
 

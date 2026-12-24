@@ -85,6 +85,15 @@ Optional transcription tuning (env vars in compose.yaml or a `.env` file):
 - `WHISPER_BEAM_SIZE=5` — beam search: more accurate, slower (default greedy)
 - `STT_PAUSE_TOLERANCE_MS` — silence window that ends an utterance (default 900 here)
 
+The built-in vocabulary (pomodoro, reminder, verse, …) lives in
+`chipper/pkg/wirepod/stt/sttvocab/vocab.go` and is always on. It fills the
+whisper prompt up to a 200-rune cap, and terms are emitted in list order —
+so when you add a feature phrase, put its rarest keyword near the top of the
+list or an existing term gets silently dropped. If a command keeps getting
+mis-heard, add its keyword there (and prefer `STT_VOCAB` for one-off words).
+Only bias for words some handler actually matches; biasing for an unsupported
+phrase invites hallucinations.
+
 Config persists in the `wire-pod-data` Docker volume (incl. `apiConfig.json`,
 `reminders.json`) across container rebuilds.
 
