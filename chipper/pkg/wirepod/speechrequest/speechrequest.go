@@ -7,6 +7,9 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"path/filepath"
+	"strings"
+	"sync"
 	"time"
 
 	pb "github.com/digital-dream-labs/api/go/chipperpb"
@@ -19,8 +22,58 @@ import (
 // one type and many functions for dealing with intent, intent-graph, and knowledge-graph requests
 // also some functions to help decode the stream bytes into ones friendly for stt engines
 
-var debugWriteFile bool = false
-var debugFile *os.File
+// Audio dump for STT debugging (docs/changes/001-audio-dump-toggle.md).
+// When WIREPOD_DUMP_AUDIO is set to a directory (or "true" for
+// ./audio-dump), each utterance's decoded 16 kHz mono PCM — the exact bytes
+// the STT engines transcribe — is written to <dir>/<UTC-timestamp>-<device>.pcm
+// before STT runs, so recordings can be replayed through any backend offline.
+// Off by default; errors are logged, never fatal. Files contain user speech —
+// delete after use.
+var (
+	audioDumpMu     sync.Mutex
+	audioDumpDir    string
+	audioDumpInited bool
+)
+
+// audioDumpEnabled resolves WIREPOD_DUMP_AUDIO once and returns the dump
+// directory, or "" when dumping is off or the directory is unusable.
+func audioDumpEnabled() string {
+	audioDumpMu.Lock()
+	defer audioDumpMu.Unlock()
+	if audioDumpInited {
+		return audioDumpDir
+	}
+	audioDumpInited = true
+	raw := strings.TrimSpace(os.Getenv("WIREPOD_DUMP_AUDIO"))
+	switch raw {
+	case "", "false", "0":
+		return ""
+	case "true", "1":
+		audioDumpDir = "audio-dump"
+	default:
+		audioDumpDir = raw
+	}
+	if err := os.MkdirAll(audioDumpDir, 0700); err != nil {
+		logger.Println("WIREPOD_DUMP_AUDIO: cannot create " + audioDumpDir + ": " + err.Error() + "; audio dump disabled")
+		audioDumpDir = ""
+	}
+	return audioDumpDir
+}
+
+// deviceSafe renders a bot serial for use in a filename.
+func deviceSafe(device string) string {
+	if device == "" {
+		return "nodevice"
+	}
+	return strings.Map(func(r rune) rune {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '-', r == '_':
+			return r
+		default:
+			return '-'
+		}
+	}, device)
+}
 
 type SpeechRequest struct {
 	Device          string
@@ -40,6 +93,9 @@ type SpeechRequest struct {
 	LastAudioChunk  []byte
 	IsOpus          bool
 	OpusStream      *opus.OggStream
+	// dumpFile is the per-utterance audio dump file when WIREPOD_DUMP_AUDIO
+	// is enabled; nil otherwise. Closed by finishAudioDump at end of speech.
+	dumpFile *os.File
 }
 
 func BytesToSamples(buf []byte) []int16 {
@@ -126,6 +182,7 @@ func (req *SpeechRequest) DetectEndOfSpeech() (bool, bool) {
 		if speechEnded(req.ActiveFrames, req.InactiveFrames, toleranceMs) {
 			logger.Println("(Bot " + req.Device + ") End of speech detected after " +
 				fmt.Sprint(req.ActiveFrames*frameMs) + "ms of speech.")
+			req.finishAudioDump()
 			return true, true
 		}
 	}
@@ -133,6 +190,36 @@ func (req *SpeechRequest) DetectEndOfSpeech() (bool, bool) {
 		return false, false
 	}
 	return false, true
+}
+
+// writeAudioDump appends one decoded chunk to this utterance's dump file,
+// opening the file on first use. No-op unless WIREPOD_DUMP_AUDIO is enabled.
+func (req *SpeechRequest) writeAudioDump(pcm []byte) {
+	if len(pcm) == 0 || audioDumpEnabled() == "" {
+		return
+	}
+	if req.dumpFile == nil {
+		dir := audioDumpEnabled()
+		name := time.Now().UTC().Format("20060102-150405.000") + "-" + deviceSafe(req.Device) + ".pcm"
+		f, err := os.Create(filepath.Join(dir, name))
+		if err != nil {
+			logger.Println("WIREPOD_DUMP_AUDIO: cannot create dump file: " + err.Error())
+			return
+		}
+		req.dumpFile = f
+	}
+	if _, err := req.dumpFile.Write(pcm); err != nil {
+		logger.Println("WIREPOD_DUMP_AUDIO: write error: " + err.Error())
+	}
+}
+
+// finishAudioDump closes the utterance's dump file. Safe to call more than
+// once and when dumping is disabled.
+func (req *SpeechRequest) finishAudioDump() {
+	if req.dumpFile != nil {
+		req.dumpFile.Close()
+		req.dumpFile = nil
+	}
 }
 
 func bytesToInt16(data []byte) ([]int16, error) {
@@ -211,9 +298,6 @@ func highPassFilter(data []byte) []byte {
 
 // Converts a vtt.*Request to a SpeechRequest, which allows functions like DetectEndOfSpeech to work
 func ReqToSpeechRequest(req interface{}) SpeechRequest {
-	if debugWriteFile {
-		debugFile, _ = os.Create("/tmp/wirepodtest.ogg")
-	}
 	var request SpeechRequest
 	request.PrevLen = 0
 	var err error
@@ -244,9 +328,6 @@ func ReqToSpeechRequest(req interface{}) SpeechRequest {
 		request.Session = req1.Session
 		request.Stream = req1.Stream
 		request.FirstReq = req1.FirstReq.InputAudio
-		if debugWriteFile {
-			debugFile.Write(req1.FirstReq.InputAudio)
-		}
 		request.MicData = append(request.MicData, req1.FirstReq.InputAudio...)
 	} else {
 		logger.Println("reqToSpeechRequest: invalid type")
@@ -261,6 +342,11 @@ func ReqToSpeechRequest(req interface{}) SpeechRequest {
 		request.LastAudioChunk = request.FilteredMicData[request.PrevLen:]
 		request.PrevLen = len(request.DecodedMicData)
 		request.IsOpus = true
+		// The first packet never passes through GetNextStreamChunk (backends
+		// read it from FirstReq), so dump the raw decoded bytes here — same
+		// stream the STT engines transcribe — or the recording would miss the
+		// start of every utterance.
+		request.writeAudioDump(decodedFirstReq)
 	}
 	return request
 }
@@ -273,6 +359,7 @@ func (req *SpeechRequest) GetNextStreamChunk() ([]byte, error) {
 		chunk, chunkErr := stream.Recv()
 		if chunkErr != nil {
 			logger.Println(chunkErr)
+			req.finishAudioDump()
 			return nil, chunkErr
 		}
 		req.MicData = append(req.MicData, chunk.InputAudio...)
@@ -284,6 +371,7 @@ func (req *SpeechRequest) GetNextStreamChunk() ([]byte, error) {
 		decoded := req.OpusDecode(chunk.InputAudio)
 		req.DecodedMicData = append(req.DecodedMicData, decoded...)
 		req.FilteredMicData = append(req.FilteredMicData, highPassFilter(decoded)...)
+		req.writeAudioDump(decoded)
 		dataReturn := req.DecodedMicData[req.PrevLen:]
 		req.LastAudioChunk = req.FilteredMicData[req.PrevLen:]
 		req.PrevLen = len(req.DecodedMicData)
@@ -293,6 +381,7 @@ func (req *SpeechRequest) GetNextStreamChunk() ([]byte, error) {
 		chunk, chunkErr := stream.Recv()
 		if chunkErr != nil {
 			logger.Println(chunkErr)
+			req.finishAudioDump()
 			return nil, chunkErr
 		}
 		req.MicData = append(req.MicData, chunk.InputAudio...)
@@ -304,18 +393,17 @@ func (req *SpeechRequest) GetNextStreamChunk() ([]byte, error) {
 		decoded := req.OpusDecode(chunk.InputAudio)
 		req.DecodedMicData = append(req.DecodedMicData, decoded...)
 		req.FilteredMicData = append(req.FilteredMicData, highPassFilter(decoded)...)
+		req.writeAudioDump(decoded)
 		dataReturn := req.DecodedMicData[req.PrevLen:]
 		req.LastAudioChunk = req.FilteredMicData[req.PrevLen:]
 		req.PrevLen = len(req.DecodedMicData)
-		if debugWriteFile {
-			debugFile.Write(chunk.InputAudio)
-		}
 		return dataReturn, nil
 	} else if str, ok := req.Stream.(pb.ChipperGrpc_StreamingKnowledgeGraphServer); ok {
 		var stream pb.ChipperGrpc_StreamingKnowledgeGraphServer = str
 		chunk, chunkErr := stream.Recv()
 		if chunkErr != nil {
 			logger.Println(chunkErr)
+			req.finishAudioDump()
 			return nil, chunkErr
 		}
 		req.MicData = append(req.MicData, chunk.InputAudio...)
@@ -327,6 +415,7 @@ func (req *SpeechRequest) GetNextStreamChunk() ([]byte, error) {
 		decoded := req.OpusDecode(chunk.InputAudio)
 		req.DecodedMicData = append(req.DecodedMicData, decoded...)
 		req.FilteredMicData = append(req.FilteredMicData, highPassFilter(decoded)...)
+		req.writeAudioDump(decoded)
 		dataReturn := req.DecodedMicData[req.PrevLen:]
 		req.LastAudioChunk = req.FilteredMicData[req.PrevLen:]
 		req.PrevLen = len(req.DecodedMicData)
