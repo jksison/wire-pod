@@ -276,8 +276,14 @@ func (req *SpeechRequest) GetNextStreamChunk() ([]byte, error) {
 			return nil, chunkErr
 		}
 		req.MicData = append(req.MicData, chunk.InputAudio...)
-		req.DecodedMicData = append(req.DecodedMicData, req.OpusDecode(chunk.InputAudio)...)
-		req.FilteredMicData = append(req.FilteredMicData, highPassFilter(req.OpusDecode(chunk.InputAudio))...)
+		// Decode each Opus packet exactly once. The decoder is stateful (it carries
+		// codec state across packets), so decoding the same chunk a second time for
+		// the filtered buffer desynchronized it and corrupted the audio — which is
+		// why VAD only ever saw a few hundred ms of speech and whisper returned
+		// empty text. Decode once, then filter the already-decoded PCM.
+		decoded := req.OpusDecode(chunk.InputAudio)
+		req.DecodedMicData = append(req.DecodedMicData, decoded...)
+		req.FilteredMicData = append(req.FilteredMicData, highPassFilter(decoded)...)
 		dataReturn := req.DecodedMicData[req.PrevLen:]
 		req.LastAudioChunk = req.FilteredMicData[req.PrevLen:]
 		req.PrevLen = len(req.DecodedMicData)
@@ -290,8 +296,14 @@ func (req *SpeechRequest) GetNextStreamChunk() ([]byte, error) {
 			return nil, chunkErr
 		}
 		req.MicData = append(req.MicData, chunk.InputAudio...)
-		req.DecodedMicData = append(req.DecodedMicData, req.OpusDecode(chunk.InputAudio)...)
-		req.FilteredMicData = append(req.FilteredMicData, highPassFilter(req.OpusDecode(chunk.InputAudio))...)
+		// Decode each Opus packet exactly once. The decoder is stateful (it carries
+		// codec state across packets), so decoding the same chunk a second time for
+		// the filtered buffer desynchronized it and corrupted the audio — which is
+		// why VAD only ever saw a few hundred ms of speech and whisper returned
+		// empty text. Decode once, then filter the already-decoded PCM.
+		decoded := req.OpusDecode(chunk.InputAudio)
+		req.DecodedMicData = append(req.DecodedMicData, decoded...)
+		req.FilteredMicData = append(req.FilteredMicData, highPassFilter(decoded)...)
 		dataReturn := req.DecodedMicData[req.PrevLen:]
 		req.LastAudioChunk = req.FilteredMicData[req.PrevLen:]
 		req.PrevLen = len(req.DecodedMicData)
@@ -307,8 +319,14 @@ func (req *SpeechRequest) GetNextStreamChunk() ([]byte, error) {
 			return nil, chunkErr
 		}
 		req.MicData = append(req.MicData, chunk.InputAudio...)
-		req.DecodedMicData = append(req.DecodedMicData, req.OpusDecode(chunk.InputAudio)...)
-		req.FilteredMicData = append(req.FilteredMicData, highPassFilter(req.OpusDecode(chunk.InputAudio))...)
+		// Decode each Opus packet exactly once. The decoder is stateful (it carries
+		// codec state across packets), so decoding the same chunk a second time for
+		// the filtered buffer desynchronized it and corrupted the audio — which is
+		// why VAD only ever saw a few hundred ms of speech and whisper returned
+		// empty text. Decode once, then filter the already-decoded PCM.
+		decoded := req.OpusDecode(chunk.InputAudio)
+		req.DecodedMicData = append(req.DecodedMicData, decoded...)
+		req.FilteredMicData = append(req.FilteredMicData, highPassFilter(decoded)...)
 		dataReturn := req.DecodedMicData[req.PrevLen:]
 		req.LastAudioChunk = req.FilteredMicData[req.PrevLen:]
 		req.PrevLen = len(req.DecodedMicData)
