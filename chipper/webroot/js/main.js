@@ -646,3 +646,51 @@ function toggleVisibility(sections, sectionToShow, iconId) {
   getE(sectionToShow).style.display = "block";
   updateColor(iconId);
 }
+
+// resetSettings wipes the saved configuration and returns to the setup wizard.
+// The endpoint deletes apiConfig.json plus stored robot certs, so confirm first.
+function resetSettings() {
+  if (!confirm(
+    "Reset all wire-pod settings?\n\n" +
+    "This clears:\n" +
+    "  - server configuration\n" +
+    "  - robot authentication (session certs)\n" +
+    "  - the completed-setup flag\n\n" +
+    "Your robot will stop connecting until you finish setup again."
+  )) {
+    return;
+  }
+
+  const setStatus = (msg, isError) => {
+    let el = document.getElementById("resetStatus");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "resetStatus";
+      document.getElementById("content").appendChild(el);
+    }
+    el.textContent = msg;
+    el.style.color = isError ? "#ff6b6b" : "";
+  };
+
+  setStatus("Resetting settings...");
+  fetch("/api/reset-settings", { method: "POST" })
+    .then((response) =>
+      response.json().catch(() => {
+        throw new Error("server returned a non-JSON response (" + response.status + ")");
+      })
+    )
+    .then((data) => {
+      if (!data || !data.success) {
+        throw new Error((data && data.error) || "unknown error");
+      }
+      setStatus("Settings cleared (" + (data.removed || 0) + " items removed). Taking you to setup...");
+      // Let the status render before navigating; setup.html is the initial
+      // wizard, which the cleared config now requires.
+      setTimeout(() => {
+        window.location.href = "setup.html";
+      }, 1500);
+    })
+    .catch((error) => {
+      setStatus("Reset failed: " + error.message, true);
+    });
+}

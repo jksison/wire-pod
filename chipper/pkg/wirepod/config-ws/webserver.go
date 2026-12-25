@@ -26,6 +26,11 @@ import (
 
 var SttInitFunc func() error
 
+// StopServerFunc is wired up by initwirepod (which imports this package, so the
+// dependency has to point this way) to let a handler shut down the robot-facing
+// servers without creating an import cycle.
+var StopServerFunc func()
+
 func apiHandler(w http.ResponseWriter, r *http.Request) {
 	switch strings.TrimPrefix(r.URL.Path, "/api/") {
 	case "add_custom_intent":
@@ -70,6 +75,8 @@ func apiHandler(w http.ResponseWriter, r *http.Request) {
 		handleGenerateCerts(w)
 	case "is_api_v3":
 		fmt.Fprintf(w, "it is!")
+	case "reset-settings":
+		handleResetSettings(w, r)
 	default:
 		http.Error(w, "not found", http.StatusNotFound)
 	}
@@ -330,6 +337,59 @@ func handleGetDebugLogs(w http.ResponseWriter) {
 func handleIsRunning(w http.ResponseWriter) {
 	w.Header().Set("Content-Type", "text/plain")
 	w.Write([]byte("true"))
+}
+
+// handleResetSettings wipes the saved configuration so the next launch runs the
+// initial setup wizard again. NOTE: deliberately no webguard.RequireJSON here -
+// the button posts an empty body with no Content-Type, and requiring a JSON
+// content type made this endpoint answer 415 every single time. Destructive but
+// already scoped to the LAN setup page like every other /api/ endpoint.
+func handleResetSettings(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	configPath := vars.ApiConfigPath
+	baseDir := filepath.Dir(configPath)
+
+	// Stop the robot-facing servers first so nothing holds open state we are
+	// about to delete out from under. Optional: a nil hook just means the
+	// servers get torn down on the next restart.
+	if StopServerFunc != nil {
+		StopServerFunc()
+	}
+
+	var removed []string
+	if err := os.Remove(configPath); err == nil {
+		removed = append(removed, "apiConfig.json")
+	} else if !os.IsNotExist(err) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusInternalServerError)
+		fmt.Fprintf(w, `{"success": false, "error": %q}`, err.Error())
+		return
+	}
+
+	// Session certs and stored robot identities belong to the old setup; leaving
+	// them behind would let a stale robot re-authenticate after a reset.
+	for _, dir := range []string{"session-certs", "anki_vector"} {
+		if err := os.RemoveAll(filepath.Join(baseDir, dir)); err == nil {
+			removed = append(removed, dir)
+		}
+	}
+
+	// Clear the in-memory config too, otherwise the running process keeps
+	// serving with the settings we just deleted.
+	vars.UpdateConfig(func(c *vars.APIConfig) {
+		c.PastInitialSetup = false
+		c.Server.EPConfig = false
+	})
+
+	logger.Println("Settings reset via web UI; removed: " + strings.Join(removed, ", "))
+	logger.Println("Run initial setup at http://"+vars.GetOutboundIP().String()+":"+vars.WebPort)
+
+	w.Header().Set("Content-Type", "application/json")
+	fmt.Fprintf(w, `{"success": true, "removed": %d, "message": "Settings cleared. Open the setup page to configure wire-pod again."}`, len(removed))
 }
 
 func handleDeleteChats(w http.ResponseWriter) {
