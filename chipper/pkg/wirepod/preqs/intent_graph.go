@@ -15,8 +15,15 @@ func (s *Server) ProcessIntentGraph(req *vtt.IntentGraphRequest) (*vtt.IntentGra
 	speechReq := sr.ReqToSpeechRequest(req)
 	var transcribedText string
 	if !isSti {
+		stt, sttErr := sttFunc()
+		if sttErr != nil {
+			logger.Println("Voice request rejected (no STT handler): " + sttErr.Error())
+			logger.LogUI("Voice request rejected: " + sttNotReadyMessage())
+			speakFeedback(req.Device, sttNotReadyMessage())
+			return nil, nil
+		}
 		var err error
-		transcribedText, err = sttHandler(speechReq)
+		transcribedText, err = stt(speechReq)
 		if err != nil {
 			ttr.IntentPass(req, "intent_system_noaudio", "voice processing error: "+err.Error(), map[string]string{"error": err.Error()}, true)
 			speakFeedback(req.Device, "Sorry, I didn't catch that.")
@@ -29,7 +36,14 @@ func (s *Server) ProcessIntentGraph(req *vtt.IntentGraphRequest) (*vtt.IntentGra
 		}
 		successMatched = ttr.ProcessTextAll(req, transcribedText, vars.IntentList, speechReq.IsOpus)
 	} else {
-		intent, slots, err := stiHandler(speechReq)
+		sti, stiErr := stiFunc()
+		if stiErr != nil {
+			logger.Println("Voice request rejected (no STI handler): " + stiErr.Error())
+			logger.LogUI("Voice request rejected: " + sttNotReadyMessage())
+			speakFeedback(req.Device, sttNotReadyMessage())
+			return nil, nil
+		}
+		intent, slots, err := sti(speechReq)
 		if err != nil {
 			if err.Error() == "inference not understood" {
 				logger.Println("Bot " + speechReq.Device + " No intent was matched")

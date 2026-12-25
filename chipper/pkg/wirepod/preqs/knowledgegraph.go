@@ -81,7 +81,14 @@ func houndifyKG(req sr.SpeechRequest) string {
 
 func streamingKG(req *vtt.KnowledgeGraphRequest, speechReq sr.SpeechRequest) string {
 	// have him start "thinking" right after the text is transcribed
-	transcribedText, err := sttHandler(speechReq)
+	stt, sttErr := sttFunc()
+	if sttErr != nil {
+		logger.Println("(KG) voice request rejected (no STT handler): " + sttErr.Error())
+		logger.LogUI("Voice request rejected: " + sttNotReadyMessage())
+		speakFeedback(speechReq.Device, sttNotReadyMessage())
+		return "Voice recognition is not set up."
+	}
+	transcribedText, err := stt(speechReq)
 	if err != nil {
 		logger.Println("(KG) voice processing error: " + err.Error())
 		speakFeedback(speechReq.Device, "Sorry, I didn't catch that.")
