@@ -53,6 +53,11 @@ var (
 	PodName          string = "wire-pod"
 	VoskModelPath    string = "../vosk/models/"
 	WhisperModelPath string = "../whisper.cpp/models/"
+	// BundledWhisperPath points at the read-only copy of the speech model that
+	// ships inside the app bundle (on Android: unpacked from static.zip). It is
+	// the source WhisperModelPath is seeded from on first launch, which is what
+	// lets voice work immediately after install with no download step.
+	BundledWhisperPath string = ""
 	SessionCertPath  string = "./session-certs/"
 	VersionFile      string = "./version"
 )
@@ -272,9 +277,13 @@ func Init() {
 		BotInfoPath = JdocsDir + "/" + BotInfoName
 		VoskModelPath = join(podDir, "./vosk/models/")
 		if runtime.GOOS == "android" {
-			// On Android the whisper model is provisioned on-device (adb push,
-			// M1) into the pod dir rather than embedded in the APK.
+			// The whisper model ships in the APK's static.zip and is unpacked
+			// read-only under <datadir>/static/whisper-models. The writable copy
+			// in the pod dir is seeded from there on first launch.
 			WhisperModelPath = join(podDir, "./whisper/models/")
+			if BundledWhisperPath == "" {
+				BundledWhisperPath = join(AndroidPath, "/static/whisper-models/")
+			}
 		} else {
 			WhisperModelPath = join(filepath.Dir(appDir), "/../Frameworks/chipper/whisper.cpp/models/") // macos
 		}
