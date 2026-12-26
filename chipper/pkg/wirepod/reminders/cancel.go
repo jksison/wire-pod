@@ -6,15 +6,22 @@ import (
 	"strings"
 )
 
+// ordinalLast is sel.ordinal's value for "cancel the last one".
+const ordinalLast = -1
+
 // cancelSelectors describes what a cancellation phrase asked to remove.
 // Zero values mean "any": an empty about matches any message, hour/minute of
-// -1 match any fire time, and an empty recur matches any recurrence. When
-// several selectors are present they must ALL match (AND semantics).
+// -1 match any fire time, an empty recur matches any recurrence, and an empty
+// kind matches any item. When several selectors are present they must ALL
+// match (AND semantics) — except ordinal, which addresses one slot of the
+// pending list outright and wins over the rest.
 type cancelSelectors struct {
-	about  string // lowercase substring the message must contain
-	hour   int    // -1 = any
-	minute int    // -1 = any; only checked when hour >= 0
-	recur  string // recurrence code ("daily", "weekdays", "mon", ...); "" = any
+	about   string // lowercase substring the message must contain
+	hour    int    // -1 = any
+	minute  int    // -1 = any; only checked when hour >= 0
+	recur   string // recurrence code ("daily", "weekdays", "mon", ...); "" = any
+	kind    string // "alarm", "reminder" or "timer"; "" = not named or ambiguous
+	ordinal int    // 1-based slot in the pending list; 0 = not addressed, ordinalLast = last
 }
 
 var (
@@ -29,7 +36,56 @@ var (
 	cancelHHMMRe = regexp.MustCompile(`\b(\d{1,2}):(\d{2})\b`)
 	// recurrence word with optional "every": "weekday alarm", "every monday"
 	cancelRecurRe = regexp.MustCompile(`\b(?:every\s+)?(weekday[s]?|day|daily|weekend[s]?|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tues?|weds?|thurs?|thur|fri|sat|sun)\b`)
+	// positional selectors, so a reminder can be cancelled by its place on the
+	// list that "what are my reminders" just read out
+	cancelOrdinalWordRe = regexp.MustCompile(`\b(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|last)\b`)
+	cancelOrdinalNumRe  = regexp.MustCompile(`\b(?:numbers?|nos?)\s*(\d{1,2})\b`)
+	cancelOrdinalSufRe  = regexp.MustCompile(`\b(\d{1,2})(?:st|nd|rd|th)\b`)
 )
+
+// ordinalWords maps spoken positions to their 1-based index.
+var ordinalWords = map[string]int{
+	"first": 1, "second": 2, "third": 3, "fourth": 4, "fifth": 5,
+	"sixth": 6, "seventh": 7, "eighth": 8, "ninth": 9, "tenth": 10,
+	"eleventh": 11, "twelfth": 12,
+}
+
+// kindFromPhrase reports which kind of item a cancel phrase names. It returns
+// "" when the phrase names no kind or several at once ("reminders and alarms")
+// or describes one kind in passing ("the reminder about the alarm clock"):
+// an ambiguous kind is not a target.
+func kindFromPhrase(t string) string {
+	kinds := make(map[string]bool, 3)
+	if strings.Contains(t, "timer") {
+		kinds["timer"] = true
+	}
+	if strings.Contains(t, "alarm") || strings.Contains(t, "wake") {
+		kinds["alarm"] = true
+	}
+	if strings.Contains(t, "remind") {
+		kinds["reminder"] = true
+	}
+	if len(kinds) != 1 {
+		return ""
+	}
+	for k := range kinds {
+		return k
+	}
+	return ""
+}
+
+// kindOf names the kind a stored reminder is, matching kindFromPhrase's
+// vocabulary. Timers are never alarms and alarms are never reminders.
+func kindOf(r Reminder) string {
+	switch {
+	case r.IsTimer:
+		return "timer"
+	case r.IsAlarm:
+		return "alarm"
+	default:
+		return "reminder"
+	}
+}
 
 // recurCode maps a spoken day-ish word to the stored recurrence code.
 // Shared by recurring-alarm creation (ParseRecurringAlarm) and selective
@@ -92,6 +148,28 @@ func parseCancelSelectors(text string) (cancelSelectors, bool) {
 
 	sel := cancelSelectors{hour: -1, minute: -1}
 	found := false
+
+	sel.kind = kindFromPhrase(t)
+
+	// positional: "the third one", "number 3", "the 2nd reminder", "the last"
+	if m := cancelOrdinalWordRe.FindStringSubmatch(t); m != nil {
+		if m[1] == "last" {
+			sel.ordinal = ordinalLast
+		} else {
+			sel.ordinal = ordinalWords[m[1]]
+		}
+		found = true
+	} else if m := cancelOrdinalNumRe.FindStringSubmatch(t); m != nil {
+		if n, err := strconv.Atoi(m[1]); err == nil && n > 0 {
+			sel.ordinal = n
+			found = true
+		}
+	} else if m := cancelOrdinalSufRe.FindStringSubmatch(t); m != nil {
+		if n, err := strconv.Atoi(m[1]); err == nil && n > 0 {
+			sel.ordinal = n
+			found = true
+		}
+	}
 
 	if m := cancelAtTimeRe.FindStringSubmatch(t); m != nil {
 		if h, mi, ok := clockFromParts(m[1], m[2], m[3]); ok {

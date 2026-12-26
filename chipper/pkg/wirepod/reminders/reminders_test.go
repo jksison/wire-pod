@@ -13,7 +13,7 @@ func TestHandleTextFlow(t *testing.T) {
 	vars.RemindersPath = filepath.Join(t.TempDir(), "reminders.json")
 	loaded = false
 	reminders = nil
-	nextID = 0
+	nextID = 1
 	missedDone = false
 	var spoken []string
 	Speak = func(esn, text string) error {

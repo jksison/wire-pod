@@ -14,7 +14,7 @@
 
 - Minimally invasive; no test bloat (repo PR guidelines) — one focused parser test file, excludable from PR.
 - No new web UI, no HTTP endpoints, no exec scripts.
-- Constants at top of scheduler file: `repeatInterval = 5 * time.Minute`, `giveUpAfter = 1 * time.Hour`, `tickInterval = 15 * time.Second`.
+- Constants at top of scheduler file: `repeatInterval = 5 * time.Minute`, `giveUpAfter = 30 * time.Minute`, `tickInterval = 15 * time.Second`.
 - Build: `PATH=/Users/johnsison/dev/wire-pod/go/1.27.4-arm64/bin:$PATH GOCACHE=/tmp/gocache-wp`, from `chipper/`.
 
 ## Review Focus
@@ -68,6 +68,6 @@
 ### Task 3: live verification (user-assisted)
 
 - [ ] Restart wire-pod; say "wake me up in 2 minutes" → confirm spoken; wait → fires; say "thanks" after tap → cancelled, "You're welcome!".
-- [ ] "remind me to stretch in 1 minute" → fires, repeats at +5min, stops after ack or 1 hour.
+- [ ] "remind me to stretch in 1 minute" → fires, repeats at +5min, stops after ack or 30 minutes.
 - [ ] Restart mid-pending → re-announced once.
 - [ ] "thanks" in normal conversation (no pending) → LLM/normal flow unaffected.

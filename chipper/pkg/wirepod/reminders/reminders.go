@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -15,7 +16,7 @@ import (
 
 const (
 	repeatInterval = 5 * time.Minute
-	giveUpAfter    = 1 * time.Hour
+	giveUpAfter    = 30 * time.Minute
 	tickInterval   = 15 * time.Second
 )
 
@@ -39,7 +40,7 @@ var (
 	reminders  []Reminder
 	loaded     bool
 	startOnce  sync.Once
-	nextID     int
+	nextID     int = 1 // ids are 1-based so 0 stays an "unset" sentinel over HTTP
 	missedDone bool
 )
 
@@ -57,7 +58,7 @@ func load() {
 		return
 	}
 	for _, r := range reminders {
-		if r.ID >= nextID {
+		if r.ID+1 > nextID {
 			nextID = r.ID + 1
 		}
 	}
@@ -79,6 +80,22 @@ func pending() []Reminder {
 	return out
 }
 
+// canonicalPending returns this robot's pending reminders ordered by when they
+// next fire. This one ordering is what "what are my reminders" reads out, what
+// the web UI lists, and what "cancel the third one" counts against — so an
+// index always means the same thing. The caller must hold mu.
+func canonicalPending(esn string) []Reminder {
+	var out []Reminder
+	for _, r := range reminders {
+		if r.Done || (esn != "" && r.ESN != esn) {
+			continue
+		}
+		out = append(out, r)
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].NextFire.Before(out[j].NextFire) })
+	return out
+}
+
 func speak(esn, text string) {
 	logger.Println("Reminders [" + time.Now().Format("15:04:05") + "]: speaking to " + esn + ": " + text)
 	if Speak != nil {
@@ -92,8 +109,16 @@ func fireMessage(r Reminder) string {
 	if r.IsTimer {
 		return "Your timer is up!"
 	}
-	if r.IsAlarm || r.Text == "" {
+	// Only real alarms get wake-up wording. A reminder created without a
+	// message ("remind me in 5 minutes") used to fall through to the alarm
+	// branch because it stores an empty Text, which made it announce as an
+	// alarm and be listed as one — indistinguishable from, and un-cancellable
+	// alongside, the user's actual alarms.
+	if r.IsAlarm {
 		return "Wake up! It's " + r.FireAt.Format("3:04 pm") + "."
+	}
+	if r.Text == "" {
+		return "Here's your reminder."
 	}
 	return "Reminder: " + r.Text
 }
@@ -213,8 +238,10 @@ func describeReminder(r Reminder) string {
 		return RecurPhrase(r.Recur) + " alarm at " + r.FireAt.Format("3:04 pm")
 	case r.IsTimer:
 		return "timer at " + r.FireAt.Format("3:04 pm")
-	case r.IsAlarm || r.Text == "":
+	case r.IsAlarm:
 		return "alarm at " + r.FireAt.Format("3:04 pm")
+	case r.Text == "":
+		return "reminder at " + r.FireAt.Format("3:04 pm")
 	default:
 		return r.Text + " at " + r.FireAt.Format("3:04 pm")
 	}
@@ -223,6 +250,9 @@ func describeReminder(r Reminder) string {
 // matchCancel reports whether a pending reminder satisfies every selector in
 // sel (AND semantics). Selectors left at their zero value match anything.
 func matchCancel(r Reminder, sel cancelSelectors) bool {
+	if sel.kind != "" && kindOf(r) != sel.kind {
+		return false
+	}
 	if sel.recur != "" && r.Recur != sel.recur {
 		return false
 	}
@@ -240,53 +270,249 @@ func matchCancel(r Reminder, sel cancelSelectors) bool {
 	return true
 }
 
-// cancelMatching removes this robot's pending reminders that match every
-// selector given, and returns how many were removed plus a description of
-// each (for the spoken confirmation). Selective by design: there is
-// deliberately no "cancel everything" code path any more.
-func cancelMatching(esn string, sel cancelSelectors) (int, []string) {
+// ordinalWord spells a 1-based position the way "cancel the second one" says it.
+func ordinalWord(n int) string {
+	for w, i := range ordinalWords {
+		if i == n {
+			return w
+		}
+	}
+	return strconv.Itoa(n)
+}
+
+// resolveCancel turns a cancellation phrase into an action and returns exactly
+// what to speak about it. Reading, deciding and writing happen inside one lock,
+// so the pending list cannot change between choosing a target and removing it.
+//
+// Deliberately selective: there is no "cancel everything" path here (that was
+// removed in f0a0ca1 because it destroyed unrelated reminders). The web UI's
+// explicit, confirmed bulk button is the only bulk action — see CancelAll.
+func resolveCancel(esn, text string) string {
+	sel, ok := parseCancelSelectors(text)
+
 	mu.Lock()
 	defer mu.Unlock()
 	load()
-	var kept []Reminder
-	n := 0
-	descs := []string{}
+	list := canonicalPending(esn)
+
+	// Positional cancel: "cancel the third reminder", "cancel number 2",
+	// "cancel the last one". The position is counted among whatever else the
+	// phrase named ("the third alarm" counts alarms, not list slots), so it can
+	// never remove a different kind than the one that was asked for.
+	if ok && sel.ordinal != 0 {
+		candidates := list
+		if sel.kind != "" || sel.about != "" || sel.hour >= 0 || sel.recur != "" {
+			candidates = nil
+			for _, r := range list {
+				if matchCancel(r, sel) {
+					candidates = append(candidates, r)
+				}
+			}
+		}
+		idx := sel.ordinal - 1
+		if sel.ordinal == ordinalLast {
+			idx = len(candidates) - 1
+		}
+		if len(candidates) == 0 {
+			return "I couldn't find a pending reminder matching that."
+		}
+		if idx >= len(candidates) {
+			return "There is no number " + strconv.Itoa(sel.ordinal) + " — I only have " +
+				strconv.Itoa(len(candidates)) + "."
+		}
+		target := candidates[idx]
+		removePending(target)
+		return "Done, I cancelled " + describeReminder(target) + "."
+	}
+
+	if ok {
+		var kept, matched []Reminder
+		for _, r := range list {
+			if matchCancel(r, sel) {
+				matched = append(matched, r)
+				continue
+			}
+			kept = append(kept, r)
+		}
+		if len(matched) == 0 {
+			return "I couldn't find a pending reminder matching that."
+		}
+		// Mixed-kind matches are the one case where naming a selector still
+		// leaves the user guessing; ask for a number instead of wiping several
+		// unrelated things. Asking is actionable now that positions work.
+		if len(matched) > 1 && spansKinds(matched) {
+			return "Those match more than one thing, so tell me which: " +
+				"say a number, like cancel the second one."
+		}
+		reminders = kept
+		save()
+		if len(matched) == 1 {
+			return "Done, I cancelled " + describeReminder(matched[0]) + "."
+		}
+		// Name what was actually removed: the phrase may not have used a kind
+		// word at all ("cancel at 7"), so sel.kind can be empty here.
+		return "Done, I cancelled " + strconv.Itoa(len(matched)) +
+			" " + kindPlural(kindOf(matched[0])) + "."
+	}
+
+	// Nothing was named (no content, time, recurrence or position). The one
+	// inference that cannot destroy anything unrelated is a single pending item:
+	// there is nothing else it could mean. Recurring alarms are excluded — they
+	// are the sticky class (they never give up and survive casual remarks), so an
+	// unnamed phrase must not retire one. Naming a kind among several pending
+	// items is deliberately NOT enough (f0a0ca1): it gets guidance that now
+	// teaches the positional form instead.
+	if len(list) == 1 && list[0].Recur == "" {
+		target := list[0]
+		removePending(target)
+		return "Done, I cancelled " + describeReminder(target) + "."
+	}
+	return ambiguousReply()
+}
+
+// kindPlural names a kind the way a cancellation confirmation should: the
+// selector vocabulary ("reminder") is not always the spoken noun.
+func kindPlural(kind string) string {
+	switch kind {
+	case "alarm":
+		return "alarms"
+	case "timer":
+		return "timers"
+	default:
+		return "reminders"
+	}
+}
+
+// spansKinds reports whether a set of matched reminders mixes kinds, which is
+// what makes a bulk removal unsafe to do on a guess. Callers must pass a
+// non-empty slice.
+func spansKinds(matched []Reminder) bool {
+	first := kindOf(matched[0])
+	for _, r := range matched[1:] {
+		if kindOf(r) != first {
+			return true
+		}
+	}
+	return false
+}
+
+// removePending drops one reminder from the store. The caller must hold mu and
+// have called load().
+func removePending(target Reminder) {
+	kept := reminders[:0]
 	for _, r := range reminders {
-		if !r.Done && r.ESN == esn && matchCancel(r, sel) {
-			n++
-			descs = append(descs, describeReminder(r))
+		if r.ID == target.ID && r.ESN == target.ESN {
 			continue
 		}
 		kept = append(kept, r)
 	}
 	reminders = kept
-	if n > 0 {
-		save()
-	}
-	return n, descs
+	save()
+}
+
+// ambiguousReply asks for a positional target when nothing unambiguous can be
+// inferred from the phrase.
+func ambiguousReply() string {
+	return "Tell me which one to cancel by its number, like: cancel the second " +
+		"one, or name it — cancel the alarm at seven, or the reminder about " +
+		"the dentist."
 }
 
 func listText(esn string) string {
 	mu.Lock()
 	defer mu.Unlock()
 	load()
-	var parts []string
-	for _, r := range reminders {
-		if r.Done || (esn != "" && r.ESN != esn) {
-			continue
-		}
-		parts = append(parts, describeReminder(r))
-	}
-	if len(parts) == 0 {
+	list := canonicalPending(esn)
+	if len(list) == 0 {
 		return "You have no reminders."
 	}
-	return "You have " + strings.Join(parts, ", and ") + "."
+	// Numbered, so a following "cancel the second one" refers to exactly what
+	// was just read out.
+	parts := make([]string, 0, len(list))
+	for i, r := range list {
+		parts = append(parts, "number "+ordinalWord(i+1)+", "+describeReminder(r))
+	}
+	return "You have " + strconv.Itoa(len(list)) + " pending: " + strings.Join(parts, "; and ") + "."
 }
 
 // SummaryFor returns a speakable summary of an ESN's pending reminders.
 // Used by the assistant package's good-morning routine.
 func SummaryFor(esn string) string {
 	return listText(esn)
+}
+
+// Item is the wire view of one pending reminder, used by the local web UI.
+type Item struct {
+	ID       int       `json:"id"`
+	ESN      string    `json:"esn"`
+	Text     string    `json:"text"`
+	IsAlarm  bool      `json:"isAlarm"`
+	IsTimer  bool      `json:"isTimer"`
+	Recur    string    `json:"recur,omitempty"`
+	NextFire time.Time `json:"nextFire"`
+	Summary  string    `json:"summary"`
+}
+
+// ListItems returns every pending reminder in the canonical order (the same one
+// "what are my reminders" speaks and "cancel the third one" counts against).
+// It copies out under the lock so HTTP handlers never hold it across I/O.
+func ListItems() []Item {
+	mu.Lock()
+	defer mu.Unlock()
+	load()
+	list := canonicalPending("")
+	items := make([]Item, 0, len(list))
+	for _, r := range list {
+		items = append(items, Item{
+			ID:       r.ID,
+			ESN:      r.ESN,
+			Text:     r.Text,
+			IsAlarm:  r.IsAlarm,
+			IsTimer:  r.IsTimer,
+			Recur:    r.Recur,
+			NextFire: r.NextFire,
+			Summary:  describeReminder(r),
+		})
+	}
+	return items
+}
+
+// CancelByID removes exactly one pending reminder by its stored id and returns
+// its description, reporting false when no such item is pending. This is the
+// web UI's per-row action; the voice path stays selective (see resolveCancel).
+func CancelByID(id int) (string, bool) {
+	mu.Lock()
+	defer mu.Unlock()
+	load()
+	for _, r := range reminders {
+		if r.Done || r.ID != id {
+			continue
+		}
+		removePending(r)
+		return describeReminder(r), true
+	}
+	return "", false
+}
+
+// CancelAll removes every pending reminder and returns how many went. It exists
+// solely for the web UI's explicitly confirmed bulk button: f0a0ca1 removed bulk
+// cancels from the voice path because casual speech could destroy unrelated
+// reminders, a risk a deliberate click on a LAN-only page does not carry.
+func CancelAll() int {
+	mu.Lock()
+	defer mu.Unlock()
+	load()
+	n := 0
+	for _, r := range reminders {
+		if !r.Done {
+			n++
+		}
+	}
+	reminders = nil
+	if n > 0 {
+		save()
+	}
+	return n
 }
 
 // HandleText checks whether the transcribed text is a reminder-related
@@ -301,23 +527,11 @@ func HandleText(esn, text string) bool {
 	// Selective cancellation only. The old bulk wipes ("cancel my reminders"
 	// removing everything, and casual acks like "thanks" cancelling all
 	// pending one-shots) were removed: they could destroy unrelated
-	// reminders. A cancellation must now name its target — message content,
-	// fire time, and/or recurrence — and an unnamed one gets guidance.
+	// reminders. A cancellation names its target — message content, fire time,
+	// recurrence, position on the list, or kind — and an unnamed one gets
+	// guidance that teaches those forms.
 	if cancelTriggerRe.MatchString(t) {
-		sel, ok := parseCancelSelectors(t)
-		if !ok {
-			speak(esn, "Tell me which one to cancel, like: cancel the reminder about the dentist, or cancel my seven o'clock alarm.")
-			return true
-		}
-		n, descs := cancelMatching(esn, sel)
-		switch {
-		case n == 0:
-			speak(esn, "I couldn't find a pending reminder matching that.")
-		case n == 1:
-			speak(esn, "Done, I cancelled "+descs[0]+".")
-		default:
-			speak(esn, "Done, I cancelled "+strconv.Itoa(n)+" reminders.")
-		}
+		speak(esn, resolveCancel(esn, t))
 		return true
 	}
 

@@ -20,7 +20,7 @@ speech on a timer, so this is new code.
   reminder message).
 - On fire: Vector proactively speaks (alarm: "Wake up! It's 7 o'clock";
   reminder: "Reminder: <message>") with its attention animation.
-- **Repeats every 5 minutes until acknowledged**, giving up after 1 hour
+- **Repeats every 5 minutes until acknowledged**, giving up after 30 minutes
   of no acknowledgment. Both constants live at the top of one file.
 - Ack (head tap + "thanks"/"thank you"/"got it"/"stop") cancels all pending
   reminders; Vector replies "You're welcome!".
