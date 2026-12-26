@@ -129,3 +129,11 @@ reminder/alarm on the list" — not merely a web-UI list. Consequences:
 - AC1 clarified (not weakened): a message-less reminder must not use alarm
   wording and must be listed as a reminder — the exact phrasing is
   implementation's choice ("Here's your reminder.").
+### D6 resolution — 2026-12-25 (user decision, overrides iter-0 proposal)
+
+The Gate-1 proposal (item 4) suggested reverting `fireMessage` to `r.FireAt`.
+The user then reported the field behavior as a defect: a 5-minute repeat of a
+10:00 am alarm announced "Wake up! It's 10:00 am" at 10:05 am. **Decision: keep
+`time.Now()`** — repeat announcements must state the actual current time; the
+scheduled time remains authoritative in list/confirm wording (`describeReminder`).
+One-line change in `reminders.go:fireMessage`, shipped in WirePod APK v1.2.33.
