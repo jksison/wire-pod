@@ -125,3 +125,123 @@ Scanned `Vosk.go` (all functions: `Init`, `runTest`, `getRec`, `releaseRec`,
 
 **CHANGES REQUESTED** — 1 blocker (R1, route g2), 2 minor, 2 nit. AC2 PASSes;
 AC5 fails until R1 is fixed and re-verified. Loop restarts at Gate 2.
+---
+
+## Iteration 2 — verdict: APPROVED (2026-12-25)
+
+Reviewer: independent Gate 4 agent (fresh session; no part in design,
+implementation, or testing — same independence basis as iteration 1). Scope:
+re-review of the R1 fix only, per the rework rule. Commits reviewed:
+`2fa6b3f` (vosk fix as committed, includes the R1 guard), `799337c` (002-a D6
+reminders one-liner — verified it touches **only** `reminders.go`, not
+`Vosk.go`; out of scope for this review), working tree clean (`git status`
+empty, `git diff HEAD` empty).
+
+### Summary
+
+R1 is fixed exactly as prescribed by approved proposal item 4: `STT()` now
+guards `getRec()`'s `(nil, -1)` result at Vosk.go:240-242 and returns an error
+before any dereference or cgo call. The fix hunk introduces no new defects
+(correct error shape, no leak, no lock issues), the full-file AC2 lock-
+discipline scan re-confirms PASS with no regressions, and an independent
+WSL `go vet` + `go build -tags nolibopusfile` returns EXIT=0. R2-R5 remain
+open as minor/nit and are deliberately deferred per the Gate 2 rework rule;
+they do not block approval. Zero blockers/majors remain → APPROVED.
+
+### Findings (this iteration)
+
+| # | Severity | Lens | file:line | Issue | Suggested fix | Routes to | stuck? |
+|---|----------|------|-----------|-------|---------------|-----------|--------|
+| — | — | — | — | None. No new findings from the R1 fix hunk or the re-scan. | — | — | — |
+
+### R1 closure verification (task A)
+
+- `chipper/pkg/wirepod/stt/vosk/Vosk.go:239-242` (current file):
+  ```go
+  rec, recind := getRec(withGrm)
+  if rec == nil {
+      return "", errors.New("vosk: no recognizer available")
+  }
+  rec.SetWords(1)
+  ```
+  The nil check precedes every use of `rec` (`SetWords`, `AcceptWaveform`,
+  `FinalResult`) and every cgo call. `recind = -1` is never dereferenced on
+  this path. Contract now matches `runTest()` (Vosk.go:123-127) and proposal
+  item 4. ✅ CLOSED
+- Consumer path re-confirmed: `pkg/wirepod/preqs/intent.go:43-49` — an STT
+  error yields `ttr.IntentPass(...)` + spoken feedback + `return nil, nil`;
+  non-fatal per-request failure, exactly as the proposal intended.
+
+### Fix-hunk defect scan (task B)
+
+- **Error type**: plain `errors.New` is correct — there is no underlying
+  error to wrap (getRec logs internally and returns only `(nil, -1)`); no
+  `%w` opportunity exists. Import already present (used for `io.EOF` at :257).
+- **Missed release**: none possible — on the nil path no recognizer was
+  acquired (`getRec` marks nothing `InUse` when it returns `(nil, -1)`), so
+  there is nothing to release; no lock is held at the return point
+  (`getRec`'s `defer recsmu.Unlock()` fires before it returns).
+- **Lock issues**: none — the guard sits outside any critical section.
+- **Scope discipline**: the committed Vosk.go matches the iteration-1-reviewed
+  state plus this single guard (iteration log: "one-hunk diff"; all line
+  citations from the iteration-1 review still align with the current file).
+  No drive-by changes; `799337c` confirmed to touch only `reminders.go`.
+
+### AC2 re-confirmation (task C — full-file lock-discipline scan)
+
+Re-scanned the complete final `Vosk.go` (and prior grep evidence for
+`context.go`):
+
+- `model`: freed/swapped only under `recsmu` in `Init` (:70-105, incl. nil
+  guard :80-82); read only via the lock-held snapshot `m := model` in `getRec`
+  (:188-190); `GetGrammerList` still called only from `Init` inside the locked
+  region. ✅
+- `gpRecs`/`grmRecs`: all reads/writes confined to `Init` (locked), `getRec`
+  (lock + defer-unlock covers scan, append, return), and `releaseRec`
+  (bounds-checked, locked). `runTest`/`STT` touch the slices only via
+  `releaseRec`. ✅
+- `modelLoaded`: only `Init`, under the lock (:70, :104). ✅
+- Recognizer create: `Init` (:92, :98) and `getRec` (:196/:198) — all locked;
+  free: only `Init` teardown loops (:71-78) — locked. ✅
+- No nested-lock/deadlock path; both `log.Fatal` sites unlock first
+  (:94, :101); `runTest()` invoked after `recsmu.Unlock()` (:105→:107). ✅
+
+**AC2 verdict: PASS — no regression from the R1 fix.**
+
+### Checks run (task D)
+
+- `git log --oneline -3`, `git show 2fa6b3f`, `git show 799337c` (full diffs),
+  `git status`/`git diff HEAD` (clean tree — reviewed state == committed state).
+- Full read of final `chipper/pkg/wirepod/stt/vosk/Vosk.go`.
+- Independent build sanity (WSL Ubuntu-24.04, clean PATH,
+  `CGO_CFLAGS=-I.../WirePod/android/built-libs/arm64/include`):
+  `go vet ./pkg/wirepod/stt/vosk/ && go build -tags nolibopusfile ./pkg/wirepod/stt/vosk/`
+  → no diagnostics, **EXIT=0**.
+- Grep confirmations: R1 guard line numbers (Vosk.go:239-242); preqs STT error
+  handling (intent.go non-fatal path).
+- Race detector not run by the reviewer (no robot-connected host in this
+  session); runtime race evidence rests on G3 iteration 1's device soak (AC3),
+  which exercised the changed path on cold start.
+
+### AC ledger (Gate 4 view, updated)
+
+| AC | Status at this iteration |
+|----|--------------------------|
+| AC1 | Evidence stands — G3 PASS + independently re-verified here: vet+build EXIT=0 |
+| AC2 | **PASS** — re-confirmed above; no regression from the R1 fix |
+| AC3 | Evidence stands — G3 device E2E PASS; R1 fix is an additive guard on a failure path not exercised by the soak; per loop rules G3 may optionally re-run, but the diff since the G3 PASS contains no behavioral change on any evidenced path |
+| AC4 | Evidence stands — G3 regression sweep PASS; `799337c` (reminders.go) is out of this change's scope and does not touch Vosk.go |
+| AC5 | **MET** — zero open blockers/majors; verdict APPROVED |
+
+### Design-drift notes
+
+None new. Iteration-1 drift item 1 (R1) is resolved; item 2 (R2, `GetGrammerList`
+inside the critical section, grammar-mode only) remains an accepted minor
+tension — deferred per rework rule, not a blocker.
+
+### Final verdict
+
+**APPROVED** — R1 closed and verified; zero open blockers/majors (R2/R3 minor,
+R4/R5 nit remain open as deferred follow-ups, non-blocking per the rework
+rule); AC2 PASS re-confirmed; AC5 met; build independently re-verified.
+Proceed to Gate 5 (release).

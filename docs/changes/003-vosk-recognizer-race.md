@@ -1,7 +1,7 @@
 ---
-status: in_progress
+status: releasing
 loop_target: null
-iteration: 1
+iteration: 2
 budgets: {loop_max: 5, redesign_max: 2}
 parent: null
 children: []
@@ -115,4 +115,33 @@ resolution), and any restructuring of the recognizer pool.
 | 1 | G2 | implemented (pre-recorded, user-directed) | self-check: `go vet ./pkg/wirepod/stt/vosk/` exit 0 (WSL Ubuntu-24.04, CGO_CFLAGS→built-libs includes); APK v1.2.34 built EXIT=0 | implemented `Vosk.go` fixes 1–4 above |
 | 1 | G3 | PASS | F-1 informational: device had v1.2.35 (external rebuild, same Vosk.go) not v1.2.34; ACs unaffected | see `-e2e.md` iteration 1 |
 | 1 | G4 | CHANGES REQUESTED | R1 blocker→g2 (STT missing nil guard); R2/R3 minor, R4/R5 nit deferred per rework rule; AC2 PASS | see `-review.md` iteration 1 |
-| 2 | G2 | fixed: R1 | added `if rec == nil` guard in `STT()` returning an error (R2–R5 intentionally not touched — rework rule) | one-hunk diff in `Vosk.go` |
+| 2 | G2 | fixed: R1 | added `if rec == nil` guard in `STT()` returning an error (R2–R5 intentionally not touched — rework rule) | one-hunk diff in `Vosk.go`; committed as `2fa6b3f` |
+| 2 | G3 | PASS (re-run on v1.2.37) | F-3/F-4 informational (stale task premise: committed tree + device on v1.2.37); AC1/AC3/AC4 re-evidenced, 0 crashes, 71s soak, live voice command processed | see `-e2e.md` iteration 2 |
+| 2 | G4 | APPROVED | R1 CLOSED (`Vosk.go:240-242`), 0 new findings; AC2 re-confirmed; AC5 MET | see `-review.md` iteration 2 |
+| 2 | G5 | release proposed — awaiting user tag approval | PATCH bump: wire-pod `v1.2.36`, WirePod `v1.2.37` (paired; APK lineage consumed 1.2.36 as untagged intermediate) | artifact `WirePod-1.2.37.apk` sha256:2ed189cf0c2d057f… 101,139,423 bytes, installed + verified on SM-G960W |
+
+## Gate 5 — release proposal (awaiting approval)
+
+- **Deliverable check:** G3 latest = PASS (iteration 2), G4 latest = APPROVED
+  (iteration 2), AC1–AC5 all evidenced, no `stuck` findings, budgets respected
+  (2 of 5 loop iterations, 0 redesigns).
+- **SemVer rationale:** bug fix only, no API/config/persisted-state change →
+  **PATCH** (SemVer 2.0.0 §9: "PATCH version must be incremented when you
+  backwards compatible bug fixes"; project convention table: "Bug fix … PATCH").
+- **Versions:** wire-pod `v1.2.36` (fix commits `2fa6b3f`, `799337c` since
+  `v1.2.35`); WirePod `v1.2.37` (APK lineage: 1.2.36 was an untagged
+  intermediate build containing the vosk fix but not the reminders re-apply).
+  Pairing: WirePod v1.2.37 embeds wire-pod @ ≥ `799337c` via `replace`.
+- **Artifacts:** `WirePod/android/WirePod-1.2.37.apk`, sha256
+  `2ed189cf0c2d057f…`, 101,139,423 bytes; built via `android/build.sh v1.2.37`
+  (EXIT=0, native-lib verification OK); installed and verified running on
+  SM-G960W (v1.2.37, 0 crash-buffer entries).
+- **CI plan:** tagging WirePod `v*` triggers `.github/workflows/release.yml`
+  (macOS DMG + Windows installer) on the fork; wire-pod tag triggers
+  `docker-publish.yml` if a GitHub release is created. Android APK is local
+  (`android/build.sh`) per existing practice — no CI change needed.
+- **Proposed tag commands (run ONLY on user approval):**
+  ```sh
+  git -C wire-pod tag -a v1.2.36 -m "vosk recognizer race fix + reminder repeat-time fix" && git -C wire-pod push origin v1.2.36
+  git -C WirePod tag -a v1.2.37 -m "pairs with wire-pod v1.2.36" && git -C WirePod fork push fork v1.2.37
+  ```
