@@ -20,6 +20,7 @@ import (
 	"github.com/kercre123/wire-pod/chipper/pkg/webguard"
 	"github.com/kercre123/wire-pod/chipper/pkg/wirepod/localization"
 	"github.com/kercre123/wire-pod/chipper/pkg/wirepod/memoryverse"
+	"github.com/kercre123/wire-pod/chipper/pkg/wirepod/reminders"
 	processreqs "github.com/kercre123/wire-pod/chipper/pkg/wirepod/preqs"
 	botsetup "github.com/kercre123/wire-pod/chipper/pkg/wirepod/setup"
 )
@@ -41,6 +42,12 @@ func apiHandler(w http.ResponseWriter, r *http.Request) {
 		handleGetCustomIntentsJSON(w)
 	case "remove_custom_intent":
 		handleRemoveCustomIntent(w, r)
+	case "get_reminders":
+		handleGetReminders(w)
+	case "cancel_reminder":
+		handleCancelReminder(w, r)
+	case "cancel_all_reminders":
+		handleCancelAllReminders(w, r)
 	case "set_weather_api":
 		handleSetWeatherAPI(w, r)
 	case "get_weather_api":
@@ -205,6 +212,46 @@ func handleRemoveCustomIntent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	fmt.Fprint(w, "Intent removed successfully.")
+}
+
+// handleGetReminders lists every pending reminder/alarm/timer for the web UI.
+// Read-only, so it needs no body; an empty store is a success, not an error.
+func handleGetReminders(w http.ResponseWriter) {
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{"reminders": reminders.ListItems()})
+}
+
+// handleCancelReminder removes one pending item by id — the web UI's per-row
+// Cancel button.
+func handleCancelReminder(w http.ResponseWriter, r *http.Request) {
+	if !webguard.RequireJSON(w, r) {
+		return
+	}
+	var request struct {
+		ID int `json:"id"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		http.Error(w, "invalid request body", http.StatusBadRequest)
+		return
+	}
+	summary, ok := reminders.CancelByID(request.ID)
+	if !ok {
+		http.Error(w, "no pending reminder with that id", http.StatusNotFound)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{"success": true, "cancelled": summary})
+}
+
+// handleCancelAllReminders is the bulk button. It is deliberately web-only and
+// behind a confirm dialog: the voice path has no bulk cancel (f0a0ca1).
+func handleCancelAllReminders(w http.ResponseWriter, r *http.Request) {
+	if !webguard.RequireJSON(w, r) {
+		return
+	}
+	n := reminders.CancelAll()
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{"success": true, "removed": n})
 }
 
 func handleSetWeatherAPI(w http.ResponseWriter, r *http.Request) {

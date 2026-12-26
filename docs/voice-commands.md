@@ -54,23 +54,35 @@ completed focus blocks count toward the daily total.
 | "Remind me to take my meds in 20 minutes" | Reminder with a message |
 | "Remind me to call Mom at 7" | Time-based reminder |
 | "Wake me up at 6:30 am" | Alarm ("Wake up! It's 6:30 am.") |
-| "What are my reminders?" | Reads out everything pending |
+| "What are my reminders?" | Reads out everything pending, numbered |
 | "Cancel the reminder about the dentist" | Cancels by message content; other reminders are untouched |
-| "Cancel my 7 o'clock alarm" / "cancel the timer at 7:23 pm" | Cancels by fire time |
+| "Cancel my 7 o'clock alarm" / "cancel the timer at 7:23 pm" | Cancels by fire time, and only that kind |
+| "Cancel the third one" / "cancel number 2" / "cancel the last alarm" | Cancels by position on the list |
+| **Reminders** tile in the web UI | Lists everything pending with a Cancel button per row, plus a bulk button |
 
 - Times understood: "in N minutes/hours", "in an hour", "at H[:MM] [am|pm]",
   "tomorrow (at N)", "noon", "midnight", bare "7 o'clock"/"7am"/"7:23".
-- Unacknowledged one-shots repeat every 5 minutes for up to 1 hour,
+- Unacknowledged one-shots repeat every 5 minutes for up to 30 minutes,
   then give up.
+- "Remind me in 5 minutes" (no message) is a reminder, not an alarm: it says
+  "Here's your reminder." and can be cancelled by name.
 
 ### Selective cancellation only
 
 Cancellations must name a target — message content ("about …"), fire time,
-and/or recurrence — and all given targets must match. Bulk phrases like
-"cancel my reminders" and casual acknowledgments like "thanks"/"got it"
-**no longer cancel anything**: they were unsafe (one stray phrase wiped
-unrelated reminders). With no target, Vector asks for one; if nothing matches,
-nothing is removed.
+recurrence, position on the list, or kind — and all given targets must match.
+Bulk phrases like "cancel my reminders" and casual acknowledgments like
+"thanks"/"got it" **no longer cancel anything**: they were unsafe (one stray
+phrase wiped unrelated reminders). With no target, Vector asks for one; if
+nothing matches, nothing is removed. Two safe shortcuts apply: when a single
+item is pending it is cancelled by an unnamed phrase, and asking by position
+("cancel the third one") always refers to the numbered list.
+
+The web UI's **Reminders** page is the reliable way out when voice can't name
+the target: it lists every pending item in the same order voice reads them
+(number *n* on the page = "cancel the number n"), cancels one per row, and has a
+confirmed "Cancel all" button. That bulk action exists only there — by design, a
+click is deliberate and the page is LAN-only, where a stray spoken phrase is not.
 
 ## 🔁 Recurring alarms
 

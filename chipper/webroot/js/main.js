@@ -636,9 +636,133 @@ function showKG() {
   toggleVisibility(["section-weather", "section-restart", "section-language", "section-kg"], "section-kg", "icon-KG");
 }
 
+// Reminders, alarms and timers. The list is the same canonical order voice uses,
+// so the number shown here is the number "cancel the third one" means.
+let reminderTimer = null;
+
+function showReminders() {
+  toggleVisibility(["section-log", "section-botauth", "section-intents", "section-version", "section-uicustomizer"], "section-reminders", "icon-Reminders");
+  refreshReminders();
+  // the scheduler ticks every 15s, so poll a little slower and only while open
+  if (reminderTimer !== null) {
+    clearInterval(reminderTimer);
+  }
+  reminderTimer = setInterval(refreshReminders, 30000);
+}
+
+function stopReminderRefresh() {
+  if (reminderTimer !== null) {
+    clearInterval(reminderTimer);
+    reminderTimer = null;
+  }
+}
+
+function reminderNextLabel(iso) {
+  const when = new Date(iso);
+  if (isNaN(when.getTime())) {
+    return "";
+  }
+  const mins = Math.round((when.getTime() - Date.now()) / 60000);
+  const clock = when.toLocaleString([], { hour: "numeric", minute: "2-digit" });
+  if (mins < 0) {
+    return clock + " (overdue)";
+  }
+  if (mins < 60) {
+    return clock + " (in " + mins + " min)";
+  }
+  return clock;
+}
+
+function refreshReminders() {
+  fetch("/api/get_reminders")
+    .then((response) => response.json())
+    .then((data) => renderReminders(data.reminders || []))
+    .catch(() => {
+      getE("reminderRows").innerHTML =
+        '<tr><td colspan="4">Could not reach chipper.</td></tr>';
+    });
+}
+
+function renderReminders(items) {
+  const rows = getE("reminderRows");
+  if (items.length === 0) {
+    rows.innerHTML =
+      '<tr><td colspan="4" style="opacity:0.7;padding:0.5em 0.6em;">No pending reminders.</td></tr>';
+    return;
+  }
+  rows.innerHTML = "";
+  items.forEach((item, i) => {
+    const tr = document.createElement("tr");
+
+    const num = document.createElement("td");
+    num.textContent = i + 1;
+    num.style.cssText = "padding:0.4em 0.6em;border-bottom:1px solid rgba(255,255,255,0.08);";
+
+    const what = document.createElement("td");
+    what.textContent = item.summary;
+    what.style.cssText = "padding:0.4em 0.6em;border-bottom:1px solid rgba(255,255,255,0.08);";
+
+    const next = document.createElement("td");
+    next.textContent = reminderNextLabel(item.nextFire);
+    next.style.cssText = "padding:0.4em 0.6em;border-bottom:1px solid rgba(255,255,255,0.08);opacity:0.75;";
+
+    const action = document.createElement("td");
+    action.style.cssText = "padding:0.4em 0.6em;border-bottom:1px solid rgba(255,255,255,0.08);";
+    const btn = document.createElement("button");
+    btn.className = "small-button";
+    btn.textContent = "Cancel";
+    btn.onclick = () => cancelReminder(item.id);
+    action.appendChild(btn);
+
+    tr.appendChild(num);
+    tr.appendChild(what);
+    tr.appendChild(next);
+    tr.appendChild(action);
+    rows.appendChild(tr);
+  });
+}
+
+function postReminderJSON(url, body, done) {
+  fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  })
+    .then((response) => response.json().catch(() => ({})))
+    .then(done)
+    .catch(() => done({}));
+}
+
+function cancelReminder(id) {
+  postReminderJSON("/api/cancel_reminder", { id: id }, () => {
+    getE("reminderStatus").textContent = "Cancelled.";
+    refreshReminders();
+  });
+}
+
+// Bulk clear. Confirmed first on purpose: it removes everything pending.
+function cancelAllReminders() {
+  if (!confirm("Cancel every pending reminder, alarm and timer?")) {
+    return;
+  }
+  postReminderJSON("/api/cancel_all_reminders", {}, (data) => {
+    getE("reminderStatus").textContent =
+      "Cancelled " + (data.removed === undefined ? "all" : data.removed) + ".";
+    refreshReminders();
+  });
+}
+
 function toggleVisibility(sections, sectionToShow, iconId) {
   if (sectionToShow != "section-log") {
     GetLog = false;
+  }
+  // The reminders section is not listed by callers; hide it like any other and
+  // stop polling while it is closed.
+  if (sectionToShow !== "section-reminders") {
+    stopReminderRefresh();
+    if (!sections.includes("section-reminders")) {
+      sections = sections.concat("section-reminders");
+    }
   }
   sections.forEach((section) => {
     getE(section).style.display = "none";

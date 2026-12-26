@@ -35,6 +35,11 @@
           <a href="#" onclick="showIntents(); return false;"><i class="fa-solid fa-microphone-lines" id="icon-Intents"
               name="icon"></i><br />Custom Intents</a>
         </div>
+        <!--Reminders & alarms-->
+        <div class="main-nav-child">
+          <a href="#" onclick="showReminders(); return false;"><i class="fa-solid fa-bell" id="icon-Reminders"
+              name="icon"></i><br />Reminders</a>
+        </div>
         <!--Voice Commands-->
         <div class="main-nav-child">
           <a href="commands.html"><i class="fa-solid fa-comment-dots"></i><br />Voice Commands</a>
@@ -191,6 +196,28 @@
           <p id="aUpdate"></p>
           <a id="updateGuideLink" style="display: none" target="_blank"
             href="https://github.com/kercre123/wire-pod/wiki/Things-to-Know#updating-wire-pod">Update Guide</a>
+        </div>
+        <hr />
+      </div>
+
+      <div id="section-reminders" style="display: none">
+        <h2>Reminders, alarms &amp; timers</h2>
+        <small class="desc">Everything Vector is still waiting to announce. Cancelling here stops it for good — this is the reliable way to clear something that voice cancellation couldn't name.</small>
+        <hr class="small-hr">
+        <div id="reminderStatus"></div>
+        <table class="cmd-table" style="width:100%;border-collapse:collapse;">
+          <thead>
+            <tr>
+              <th style="text-align:left;padding:0.4em 0.6em;border-bottom:1px solid rgba(255,255,255,0.15);">#</th>
+              <th style="text-align:left;padding:0.4em 0.6em;border-bottom:1px solid rgba(255,255,255,0.15);">What</th>
+              <th style="text-align:left;padding:0.4em 0.6em;border-bottom:1px solid rgba(255,255,255,0.15);">Next</th>
+              <th style="text-align:left;padding:0.4em 0.6em;border-bottom:1px solid rgba(255,255,255,0.15);"></th>
+            </tr>
+          </thead>
+          <tbody id="reminderRows"></tbody>
+        </table>
+        <div style="margin-top:1em;">
+          <button onclick="cancelAllReminders()" style="color:#ff6b6b;">Cancel all reminders</button>
         </div>
         <hr />
       </div>
