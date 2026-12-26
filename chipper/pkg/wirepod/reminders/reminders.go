@@ -115,7 +115,7 @@ func fireMessage(r Reminder) string {
 	// alarm and be listed as one — indistinguishable from, and un-cancellable
 	// alongside, the user's actual alarms.
 	if r.IsAlarm {
-		return "Wake up! It's " + r.FireAt.Format("3:04 pm") + "."
+		return "Wake up! It's " + time.Now().Format("3:04 pm") + "."
 	}
 	if r.Text == "" {
 		return "Here's your reminder."
